@@ -901,20 +901,33 @@ static Il2CppGCHandle* FindOrCreateHandleStoreOfValue(struct pesapi_ffi* apis, p
     if (!res)
     {
         value_ref = ${invokePapi('create_value_ref')}(env, value, internal_field_count_for_gc_handle);
+        // 部分后端（如 v8）不会零初始化 internal_fields，句柄槽位必须先清零，否则 set_private 失败时 Cleanup 会读到随机句柄
+        void** fields = ${invokePapi('get_ref_internal_fields')}(value_ref, &field_count);
+        if (fields && field_count == internal_field_count_for_gc_handle)
+        {
+            *reinterpret_cast<Il2CppGCHandle*>(fields) = 0;
+        }
         
         *out_object = nullptr;
         if (${invokePapi('set_private')}(env, value, value_ref))
         {
-            res = reinterpret_cast<Il2CppGCHandle*>(${invokePapi('get_ref_internal_fields')}(value_ref, &field_count));
+            res = reinterpret_cast<Il2CppGCHandle*>(fields);
         } // else etc. S_CLASS_MODULE_NS
     }
     else
     {
-        *out_object = il2cpp::gc::GCHandle::GetTarget(*res);
+        // value_ref 的引用计数语义：每个 C# wrapper（ScriptObject/委托 Target）各持有一份，wrapper 终结时各入队一次，
+        // CleanupPendingKillScriptObjects 每条释放一份；*res 只记录当前绑定的那个 wrapper 的弱句柄
+        Il2CppGCHandle handle = *res;
+        *out_object = handle ? il2cpp::gc::GCHandle::GetTarget(handle) : nullptr;
         //PLog("found existed jsobject:%p", *out_object);
-        if (*out_object == nullptr) // gc了，但还没经过CleanupPendingKillScriptObjects释放
+        if (*out_object == nullptr && handle) // gc了，但还没经过CleanupPendingKillScriptObjects释放
         {
+            // 旧 wrapper 那份引用由它的终结入队后释放，新 wrapper 需要自己的一份；
+            // 旧弱句柄已无目标，释放后清零，调用方会写入新 wrapper 的句柄
             value_ref = ${invokePapi('duplicate_value_ref')}(value_ref);
+            il2cpp::gc::GCHandle::Free(handle);
+            *res = 0;
         }
     }
     
@@ -929,7 +942,8 @@ static Il2CppObject* FunctionToDelegate(struct pesapi_ffi* apis, pesapi_env env,
     Il2CppGCHandle* handle_store = FindOrCreateHandleStoreOfValue(apis, env, jsval, &value_ref, &target);
     if (!handle_store) return nullptr;
 
-    if (target == nullptr)
+    bool newTarget = target == nullptr;
+    if (newTarget)
     {
         Il2CppClass* delegateInfoClass = g_typeofPersistentObjectInfo;
         if (!delegateInfoClass) return nullptr;
@@ -939,10 +953,14 @@ static Il2CppObject* FunctionToDelegate(struct pesapi_ffi* apis, pesapi_env env,
 
     PObjectRefInfo* delegateInfo;
     Il2CppObject* ret = (Il2CppObject *)DelegateAllocate(classInfo->TypeId, classInfo->BridgeFuncs, &delegateInfo, target);
-    auto targetHandle = il2cpp::gc::GCHandle::GetTargetHandle(target, 0, il2cpp::gc::HANDLE_WEAK);
-    il2cpp::vm::Exception::RaiseIfError(targetHandle.GetError());
-    *handle_store = targetHandle.Get();
-    SetPObjectRefInfoValue(apis, env, delegateInfo, value_ref);
+    if (newTarget)
+    {
+        // target 仍存活时 *handle_store 已经指向它，不能再分配弱句柄覆盖（被覆盖的句柄永远不会 Free）
+        auto targetHandle = il2cpp::gc::GCHandle::GetTargetHandle(target, 0, il2cpp::gc::HANDLE_WEAK);
+        il2cpp::vm::Exception::RaiseIfError(targetHandle.GetError());
+        *handle_store = targetHandle.Get();
+        SetPObjectRefInfoValue(apis, env, delegateInfo, value_ref);
+    }
     
     return ret;
 }
@@ -2387,7 +2405,8 @@ struct JsEnvPrivate
     struct pesapi_ffi* apis;
     pesapi_env_ref envRef;
     std::mutex pendingKillRefsMutex;
-    std::unordered_set<pesapi_value_ref> pendingKillRefs;
+    // 不去重：每个 wrapper 终结入队一次，对应它持有的一份 value_ref 引用
+    std::vector<pesapi_value_ref> pendingKillRefs;
 	Il2CppObject *csEnv;
     MethodInfoHelper<int32_t(Il2CppObject* obj)> objPoolAdd;
     MethodInfoHelper<Il2CppObject*(int32_t index)> objPoolRemove;
@@ -2406,7 +2425,7 @@ struct JsEnvPrivate
         {
             std::lock_guard<std::mutex> guard(pendingKillRefsMutex);
             //PLog("AddPendingKillScriptObjects: %p", valueRef);
-            pendingKillRefs.insert(valueRef);
+            pendingKillRefs.push_back(valueRef);
         }
         //else
         //{
@@ -2430,24 +2449,22 @@ struct JsEnvPrivate
         for (const auto& valueRef : pendingKillRefs)
         {
             // insert前已经对有效性进行判断
+            // 每条对应一个已终结 wrapper 持有的一份引用，release 放最后：同一 value_ref 的其余条目还要读它的 internal_fields
             uint32_t fieldCount;
             //PLog("CleanupPendingKillScriptObjects: %p", valueRef);
             Il2CppGCHandle* store = reinterpret_cast<Il2CppGCHandle*>(${invokePapi('get_ref_internal_fields')}(valueRef, &fieldCount));
             Il2CppGCHandle handle = *store;
-            if (!handle)
-            {
-                // handle 从未写入：set_private 失败（如 quickjs 下不可扩展的 module namespace），
-                // value_ref 没有挂到 js 对象上，只需释放。Unity 6000.6 起 GCHandle 是指针编码，GetTarget(0) 会崩溃
-                ${invokePapi('release_value_ref')}(valueRef);
-                continue;
-            }
-            if (nullptr == il2cpp::gc::GCHandle::GetTarget(handle)) //假如不为空代表已经重新被绑定了
+            // handle 为 0：已被同批的其他条目解绑，或从未写入（set_private 失败，如 quickjs 下不可扩展的 module namespace），
+            // 只需释放这一份引用。Unity 6000.6 起 GCHandle 是指针编码，GetTarget(0) 会崩溃
+            // handle 目标非空：已经重新绑定到存活的新 wrapper，只释放已终结 wrapper 的这一份
+            if (handle && nullptr == il2cpp::gc::GCHandle::GetTarget(handle))
             {
                 il2cpp::gc::GCHandle::Free(handle);
+                *store = 0;
                 pesapi_value val = ${invokePapi('get_value_from_ref')}(env, valueRef);
                 ${invokePapi('set_private')}(env, val, nullptr);
-                ${invokePapi('release_value_ref')}(valueRef);
             }
+            ${invokePapi('release_value_ref')}(valueRef);
         }
 
         pendingKillRefs.clear();

@@ -57,7 +57,11 @@ namespace Puerts
 
         private bool disposed = false;
 
-        internal static void ReleaseObjRef(IntPtr apis, IntPtr env, IntPtr objRef, bool force)
+        // objRef 的引用计数语义：每个 ScriptObject 各持有一份（重绑时 duplicate），各自终结/Dispose 时释放一份；
+        // internal field 只记录当前绑定的那个 ScriptObject 的弱句柄。
+        // owner 为正在释放自己那份引用的 ScriptObject（终结后入队的为 null），
+        // 当前绑定的 wrapper 已死或就是 owner 时才解绑：Free 弱句柄、清零并清掉 js 对象上的 private。
+        internal static void ReleaseObjRef(IntPtr apis, IntPtr env, IntPtr objRef, ScriptObject owner)
         {
             uint internal_field_count = 0;
             IntPtr weakHandlePtr = PuertsNative.pesapi_get_ref_internal_fields(apis, objRef, out internal_field_count);
@@ -68,23 +72,22 @@ namespace Puerts
 
             IntPtr weakHandle = Marshal.PtrToStructure<IntPtr>(weakHandlePtr);
 
-            bool targetReleased = false;
-
+            // weakHandle 为 0 说明已被解绑（同批其他条目或更早的 Dispose），只释放这一份引用
             if (weakHandle != IntPtr.Zero)
             {
                 var handle = GCHandle.FromIntPtr(weakHandle);
-                if (handle.Target == null)
+                var target = handle.Target;
+                if (target == null || ReferenceEquals(target, owner))
                 {
-                    targetReleased = true;
+                    handle.Free();
+                    Marshal.StructureToPtr(IntPtr.Zero, weakHandlePtr, false);
+                    var obj = PuertsNative.pesapi_get_value_from_ref(apis, env, objRef);
+                    PuertsNative.pesapi_set_private(apis, env, obj, IntPtr.Zero);
                 }
             }
-            if (targetReleased || force)
-            {
-                var obj = PuertsNative.pesapi_get_value_from_ref(apis, env, objRef);
-                PuertsNative.pesapi_set_private(apis, env, obj, IntPtr.Zero);
-                //UnityEngine.Debug.Log($"cleanupPendingKillScriptObjects {objRef}");
-                PuertsNative.pesapi_release_value_ref(apis, objRef);
-            }
+            //UnityEngine.Debug.Log($"cleanupPendingKillScriptObjects {objRef}");
+            // 放最后：同一 objRef 的其余条目还要读它的 internal field
+            PuertsNative.pesapi_release_value_ref(apis, objRef);
         }
 
         private void CoreDispose(bool isForced, bool isDisposing)
@@ -108,7 +111,7 @@ namespace Puerts
                     try
                     {
                         var env = PuertsNative.pesapi_get_env_from_ref(apis, envRef);
-                        ReleaseObjRef(apis, env, objRef, isForced);
+                        ReleaseObjRef(apis, env, objRef, this);
                     }
                     finally
                     {

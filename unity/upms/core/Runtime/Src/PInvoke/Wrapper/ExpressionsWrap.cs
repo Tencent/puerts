@@ -367,7 +367,15 @@ namespace Puerts
 
                 if (weakHandle != IntPtr.Zero)
                 {
-                    ret = GCHandle.FromIntPtr(weakHandle).Target as ScriptObject;
+                    var handle = GCHandle.FromIntPtr(weakHandle);
+                    ret = handle.Target as ScriptObject;
+                    if (ret == null)
+                    {
+                        // 旧 wrapper 已被 GC 但还没 Tick：它那份引用由终结入队后释放，新 wrapper 需要自己的一份
+                        valueRef = PuertsNative.pesapi_duplicate_value_ref(apis, valueRef);
+                        handle.Free();
+                        Marshal.StructureToPtr(IntPtr.Zero, weakHandlePtr, false);
+                    }
                 }
                 if (ret == null)
                 {

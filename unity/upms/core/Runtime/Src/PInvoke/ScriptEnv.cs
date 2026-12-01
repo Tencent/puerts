@@ -404,7 +404,7 @@ namespace Puerts
                         var objRef = pendingKillScriptObjectRefs[lastIndex];
                         pendingKillScriptObjectRefs.RemoveAt(lastIndex);
 
-                        ScriptObject.ReleaseObjRef(papis, env, objRef, false);
+                        ScriptObject.ReleaseObjRef(papis, env, objRef, null);
                     }
                 }
                 finally
