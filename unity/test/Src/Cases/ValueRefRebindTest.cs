@@ -261,6 +261,21 @@ namespace Puerts.UnitTest
         static readonly FieldInfo s_apisField = typeof(JSObject).GetField("apis", BindingFlags.Instance | BindingFlags.NonPublic);
         static readonly FieldInfo s_valueRefField = typeof(JSObject).GetField("valueRef", BindingFlags.Instance | BindingFlags.NonPublic);
 
+        // 2.2.x 的 NativeAPI.pesapi_* 封装只在 !ENABLE_IL2CPP 下编译，这里直接从 pesapi_ffi 函数表取 get_ref_internal_fields。
+        // 它在 pesapi_ffi 中是第 72 个（从 0 开始）函数指针，与 pesapi.h 及 C# 的 pesapi_ffi 定义顺序一致
+        const int GetRefInternalFieldsIndex = 72;
+        static pesapi_get_ref_internal_fields_func s_getRefInternalFields;
+
+        static IntPtr GetRefInternalFields(IntPtr apis, IntPtr valueRef, ref uint fieldCount)
+        {
+            if (s_getRefInternalFields == null)
+            {
+                IntPtr fn = Marshal.ReadIntPtr(apis, GetRefInternalFieldsIndex * IntPtr.Size);
+                s_getRefInternalFields = (pesapi_get_ref_internal_fields_func)Marshal.GetDelegateForFunctionPointer(fn, typeof(pesapi_get_ref_internal_fields_func));
+            }
+            return s_getRefInternalFields(valueRef, ref fieldCount);
+        }
+
         // 读取 JSObject 对应 value_ref 内部字段里保存的 il2cpp 弱句柄（即 *handle_store）
         static long ReadWeakHandle(object jsObject)
         {
@@ -271,7 +286,7 @@ namespace Puerts.UnitTest
             IntPtr apis = (IntPtr)s_apisField.GetValue(jsObject);
             IntPtr valueRef = (IntPtr)s_valueRefField.GetValue(jsObject);
             uint fieldCount = 0;
-            IntPtr store = NativeAPI.pesapi_get_ref_internal_fields(apis, valueRef, ref fieldCount);
+            IntPtr store = GetRefInternalFields(apis, valueRef, ref fieldCount);
             if (store == IntPtr.Zero || fieldCount == 0)
             {
                 throw new Exception("invalid internal fields of value_ref, count=" + fieldCount);
