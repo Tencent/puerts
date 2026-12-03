@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 [跳转中文](./changelog-hans.md)
 
+## [3.0.5] - 2026-12-03
+1. Added `BackendV8.SetFlags(string flags)` to configure additional V8 startup flags from C# without rebuilding the native plugin; it must be called before the first V8 ScriptEnv is created, and later flags of the same name override the plugin's built-in defaults
+2. Fixed an il2cpp `value_ref` refcount leak when a JS object was passed back to C# after GC but before Tick, which left the JS object permanently alive; also fixed weak GCHandles leaking when a JS function was repeatedly converted to a delegate. PInvoke was synchronized with the same refcount semantics (fixing double release, weak GCHandles never being freed, and disposed wrappers still being reused)
+
 ## [3.0.4] - 2026-11-20
 1. Bundled Python 3.14 for Unity; the Python backend now ships its own Python runtime (PythonHome~) for both the editor and desktop/player builds, without requiring a system Python installation
 2. Fixed an O(n^2) performance issue when `createFunction` performs batch callback collection under LowMemoryNotification

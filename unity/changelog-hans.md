@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 
 [english version](./changelog.md)
 
+## [3.0.5] - 2026-12-03
+1. 新增 `BackendV8.SetFlags(string flags)`，可在 C# 中设置额外的 V8 启动参数而无需重新构建 native 插件；必须在创建第一个 V8 ScriptEnv 之前调用，后设置的同名 flag 会覆盖插件内置的默认值
+2. 修复 il2cpp 下 GC 后、Tick 前把 JS 对象重新传给 C# 导致 `value_ref` 引用计数泄漏、JS 对象永远无法回收的问题；同时修复 JS 函数重复转委托泄漏弱 GCHandle 的问题。PInvoke 同步了相同的引用计数语义（修复重复 release、弱 GCHandle 从不 Free、Dispose 后仍被复用的问题）
+
 ## [3.0.4] - 2026-11-20
 1. Unity 内置 Python 3.14；Python 后端自带 Python 运行时（PythonHome~），编辑器和桌面/玩家构建均不再依赖系统安装的 Python
 2. 修复 LowMemoryNotification 集中回收时 `createFunction` 批量回调回收的 O(n^2) 性能问题
