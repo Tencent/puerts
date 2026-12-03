@@ -2,10 +2,6 @@ name: unity publish
 
 on: 
   workflow_dispatch:
-    inputs:
-      tag_name:
-        description: 'tag name'     
-        required: true
 
 env:
   RUNID: 613573412
@@ -297,7 +293,7 @@ jobs:
       - name: Retrieve version
         run: |
           echo "PESAPI_VERSION=$(cat unity/native/puerts/include/pesapi.h | grep -Po '(?<=PESAPI_VERSION\s)(\d+)')" >> $GITHUB_ENV
-#          node -e "const pjson = JSON.parse(fs.readFileSync('$GITHUB_WORKSPACE/unity/Assets/core/upm/package.json', 'utf-8')); pjson.version = '${{ github.event.inputs.tag_name }}' ; fs.writeFileSync('$GITHUB_WORKSPACE/unity/Assets/core/upm/package.json', JSON.stringify(pjson))"
+          echo "TAG_VERSION=$(node -p 'require("./unity/upms/core/package.json").version')" >> $GITHUB_ENV
 
       - uses: actions/download-artifact@v4
         with:
@@ -355,8 +351,8 @@ jobs:
         with:
           body: |
             [`changelog`](https://github.com/Tencent/puerts/blob/master/unity/changelog.md) [`变更`](https://github.com/Tencent/puerts/blob/master/unity/changelog-hans.md)
-          tag_name: Unity_v${{ github.event.inputs.tag_name }}
-          release_name: Unity_v${{ github.event.inputs.tag_name }},PESAPI_VERSION:${{ env.PESAPI_VERSION }}
+          tag_name: Unity_v${{ env.TAG_VERSION }}
+          release_name: Unity_v${{ env.TAG_VERSION }},PESAPI_VERSION:${{ env.PESAPI_VERSION }}
           draft: false
           prerelease: false
           
@@ -467,4 +463,4 @@ jobs:
 
       # - name: Trigger demo/upm repository update
       #   run: |
-      #     curl -XPOST -u "${{ secrets.PAT_USERNAME}}:${{secrets.PAT_TOKEN}}" -H "Accept: application/vnd.github.v3+json" -H "Content-Type: application/json" https://api.github.com/repos/zombieyang/puerts_unity_demo/actions/workflows/sync-package.yml/dispatches -d '{"ref": "master", "inputs": {"push_tag_version": "${{ github.event.inputs.tag_name }}"}}'
+      #     curl -XPOST -u "${{ secrets.PAT_USERNAME}}:${{secrets.PAT_TOKEN}}" -H "Accept: application/vnd.github.v3+json" -H "Content-Type: application/json" https://api.github.com/repos/zombieyang/puerts_unity_demo/actions/workflows/sync-package.yml/dispatches -d '{"ref": "master", "inputs": {"push_tag_version": "${{ env.TAG_VERSION }}"}}'
