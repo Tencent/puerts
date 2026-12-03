@@ -124,6 +124,9 @@ namespace PUERTS_NAMESPACE
         }
         static void GlobalPrepare();
 
+        // 设置额外的 V8 flags，必须在首个虚拟机创建前调用，否则返回 false
+        static bool SetExtraFlags(const char* InFlags);
+
         void Initialize(void* external_quickjs_runtime, void* external_quickjs_context);
 
         void UnInitialize();

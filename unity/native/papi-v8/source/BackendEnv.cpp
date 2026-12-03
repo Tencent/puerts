@@ -33,6 +33,7 @@ namespace PUERTS_NAMESPACE
 {
 
 static std::unique_ptr<v8::Platform> GPlatform;
+static std::string GExtraFlags;
 #if defined(WITH_NODEJS)
 static std::vector<std::string>* Args;
 static std::vector<std::string>* ExecArgs;
@@ -204,6 +205,17 @@ void FBackendEnv::StopPolling()
 #endif
 }
 
+bool FBackendEnv::SetExtraFlags(const char* InFlags)
+{
+    // V8 初始化后再改 flags 是未定义行为（新版本 V8 会直接 CHECK 失败），因此只允许在初始化前设置
+    if (GPlatform)
+    {
+        return false;
+    }
+    GExtraFlags = InFlags ? InFlags : "";
+    return true;
+}
+
 void FBackendEnv::GlobalPrepare()
 {
     if (!GPlatform)
@@ -218,6 +230,12 @@ void FBackendEnv::GlobalPrepare()
 #if V8_MAJOR_VERSION <= 9
         Flags += " --no-harmony-top-level-await";
 #endif
+        // 用户通过 C# 设置的 flags 放在最后，同名 flag 后者覆盖前者
+        if (!GExtraFlags.empty())
+        {
+            Flags += " ";
+            Flags += GExtraFlags;
+        }
         v8::V8::SetFlagsFromString(Flags.c_str(), static_cast<int>(Flags.size()));
 
 #if defined(WITH_NODEJS)

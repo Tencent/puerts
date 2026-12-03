@@ -272,6 +272,7 @@ endif ()
 
 set(EXPORTED_SYMBOLS
     GetV8PapiVersion
+    SetV8Flags
     GetV8PapiEnvRef
     GetV8FFIApi
     CreateV8PapiEnvRef

@@ -22,6 +22,16 @@ namespace Puerts
         {
         }
 
+        /// <summary>
+        /// 设置额外的 V8 启动参数，空格分隔，例如 "--jitless --no-expose-wasm"。
+        /// V8 进程内只初始化一次，因此必须在创建第一个 BackendV8 的 ScriptEnv 之前调用；
+        /// 之后调用返回 false 且不生效。后设置的同名 flag 会覆盖插件内置的默认值。
+        /// </summary>
+        public static bool SetFlags(string flags)
+        {
+            return PapiV8Native.SetV8Flags(flags) != 0;
+        }
+
         public override int GetApiVersion()
         {
             return PapiV8Native.GetV8PapiVersion();

@@ -28,6 +28,13 @@ V8_EXPORT int GetV8PapiVersion()
     return PESAPI_VERSION;
 }
 
+// 设置额外的 V8 flags（空格分隔，如 "--jitless --no-expose-wasm"），必须在首个虚拟机创建前调用
+// 返回 1 表示成功，0 表示 V8 已初始化、设置无效
+V8_EXPORT int SetV8Flags(const char* Flags)
+{
+    return PUERTS_NAMESPACE::FBackendEnv::SetExtraFlags(Flags) ? 1 : 0;
+}
+
 V8_EXPORT pesapi_env_ref GetV8PapiEnvRef(v8::Isolate *Isolate)
 {
 #ifdef THREAD_SAFE
