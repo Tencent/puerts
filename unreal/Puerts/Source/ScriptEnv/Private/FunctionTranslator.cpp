@@ -9,6 +9,7 @@
 #include "FunctionTranslator.h"
 #include "PapiUtils.h"
 #include "Misc/DefaultValueHelper.h"
+#include "Misc/ScopeExit.h"
 #include <mutex>
 
 static TMap<FName, TMap<FName, TMap<FName, FString>>> ParamDefaultMetas;
@@ -522,6 +523,16 @@ void FFunctionTranslator::CallJs(struct pesapi_ffi* Apis, pesapi_env Env, pesapi
     UObject* ContextObject, FFrame& Stack, void* RESULT_PARAM)
 {
     void* Params = Stack.Locals;
+    PropertyMacro* FirstParam = nullptr;
+    PropertyMacro* NextParam = nullptr;
+    ON_SCOPE_EXIT
+    {
+        // Step copies out parameters into the temporary frame too. Destroy only the initialized range after writeback.
+        for (auto* Property = FirstParam; Property != NextParam; Property = static_cast<PropertyMacro*>(Property->Next))
+        {
+            Property->DestroyValue_InContainer(Params);
+        }
+    };
 
     FOutParmRec* NewOutParms = nullptr;
 
@@ -529,30 +540,27 @@ void FFunctionTranslator::CallJs(struct pesapi_ffi* Apis, pesapi_env Env, pesapi
 
     if (CallByBP)
     {
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-        void* Params = Buffer;
-#else
+        // Script can re-enter the VM before these parameters are written back and destroyed.
         Params = ParamsBufferSize > 0 ? FMemory_Alloca(ParamsBufferSize) : nullptr;
-#endif
 
         if (Params)
         {
             FMemory::Memzero(Params, ParamsBufferSize);
             FOutParmRec** LastOut = &NewOutParms;
 
-            // ScriptCore.cpp
-            for (PropertyMacro* Property = (PropertyMacro*) (
 #if ENGINE_MINOR_VERSION >= 25 || ENGINE_MAJOR_VERSION > 4
-                     Function->ChildProperties
+            FirstParam = static_cast<PropertyMacro*>(Function->ChildProperties);
 #else
-                     Function->Children
+            FirstParam = static_cast<PropertyMacro*>(Function->Children);
 #endif
-                 );
-                 *Stack.Code != EX_EndFunctionParms; Property = (PropertyMacro*) (Property->Next))
+            NextParam = FirstParam;
+            while (*Stack.Code != EX_EndFunctionParms)
             {
+                auto* Property = NextParam;
                 checkfSlow(Property, TEXT("NULL Property in Function %s"), *Function->GetPathName());
 
                 Property->InitializeValue_InContainer(Params);
+                NextParam = static_cast<PropertyMacro*>(Property->Next);
 
                 if ((Property->PropertyFlags & CPF_ReturnParm) != 0)
                 {
@@ -646,18 +654,6 @@ void FFunctionTranslator::CallJs(struct pesapi_ffi* Apis, pesapi_env Env, pesapi
                 {
                     Arguments[i]->JsToUEOut(Apis, Env, nullptr, Args[i], OutParmRec->PropAddr, true);
                 }
-            }
-        }
-    }
-
-    if (Params && Params != Stack.Locals)
-    {
-        // destruct properties on the stack, except for out params since we know we didn't use that memory
-        for (PropertyMacro* Destruct = Function->DestructorLink; Destruct; Destruct = Destruct->DestructorLinkNext)
-        {
-            if (!Destruct->HasAnyPropertyFlags(CPF_OutParm))
-            {
-                Destruct->DestroyValue_InContainer(Params);
             }
         }
     }

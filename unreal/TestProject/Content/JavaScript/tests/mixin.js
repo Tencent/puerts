@@ -211,4 +211,29 @@ test('mixin ts inheritance chain', () => {
     blueprint.unmixin(JsB);
 });
 
+let countedBeforeVMCall;
+step(() => {
+    test('blueprint VM passes a const struct reference to the mixin', () => {
+        const Target = tojs(BP.CreateBlueprintClass(UE.PuertsTestMixinTarget.StaticClass()));
+        class ReadValue {
+            ReadCounted(value) { return value.V + 1; }
+        }
+        blueprint.mixin(Target, ReadValue);
+        try {
+            countedBeforeVMCall = UE.PuertsTestObject.GetCountedLiveCount();
+            const value = new UE.PuertsTestCountedStruct();
+            value.V = 41;
+            eq(new Target().CallReadCountedFromVM(value), 42);
+        } finally {
+            blueprint.unmixin(Target);
+        }
+    });
+});
+
+step(() => {
+    test('blueprint VM releases the temporary struct after the script wrapper is collected', () => {
+        eq(UE.PuertsTestObject.GetCountedLiveCount(), countedBeforeVMCall);
+    });
+});
+
 run();
