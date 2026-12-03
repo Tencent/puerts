@@ -360,6 +360,12 @@ public:
     UFUNCTION(BlueprintCallable)
     FString CallNativeEvent(const FString& S);
 
+    UFUNCTION(BlueprintImplementableEvent)
+    int32 ReadCounted(const FPuertsTestCountedStruct& Value);
+
+    UFUNCTION(BlueprintCallable)
+    int32 CallReadCountedFromVM(const FPuertsTestCountedStruct& Value);
+
     // C++ -> JS call loop through a mixin override
     UFUNCTION(BlueprintCallable)
     int32 LoopImplEvent(int32 Count);
