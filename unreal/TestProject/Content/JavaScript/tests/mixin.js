@@ -215,6 +215,7 @@ let countedBeforeVMCall;
 step(() => {
     test('blueprint VM passes a const struct reference to the mixin', () => {
         const Target = tojs(BP.CreateBlueprintClass(UE.PuertsTestMixinTarget.StaticClass()));
+        assert(Target, 'blueprint class created (needs the editor)');
         class ReadValue {
             ReadCounted(value) { return value.V + 1; }
         }
@@ -223,16 +224,19 @@ step(() => {
             countedBeforeVMCall = UE.PuertsTestObject.GetCountedLiveCount();
             const value = new UE.PuertsTestCountedStruct();
             value.V = 41;
+            // the blueprint VM copies the const reference argument into its temporary frame, the copy must be
+            // destroyed by the callee, otherwise the live count stays above the baseline
             eq(new Target().CallReadCountedFromVM(value), 42);
-        } finally {
-            blueprint.unmixin(Target);
-        }
+        } finally { blueprint.unmixin(Target); }
     });
 });
 
 step(() => {
     test('blueprint VM releases the temporary struct after the script wrapper is collected', () => {
-        eq(UE.PuertsTestObject.GetCountedLiveCount(), countedBeforeVMCall);
+        // the JS wrapper allocated for the argument keeps its own copy alive until this step, the runner runs a
+        // script GC and an engine GC between steps so nothing of this call is left at this point
+        eq(UE.PuertsTestObject.GetCountedLiveCount(), countedBeforeVMCall,
+            'live count back to the baseline after the script wrapper is collected');
     });
 });
 

@@ -56,37 +56,6 @@ namespace PUERTS_NAMESPACE
 {
 static const int ARG_ARRAY_SIZE = 8;
 
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-// Global Buffer, Not thread safe
-static void* Buffer = nullptr;
-static int BufferSize = 0;
-
-static void RequireBuffer(int RequireSize)
-{
-    if (RequireSize > BufferSize)
-    {
-        if (Buffer)
-            FMemory::Free(Buffer);
-        Buffer = FMemory::Malloc(RequireSize, 16);
-        BufferSize = RequireSize;
-    }
-}
-
-class GlobalBufferAutoRelease
-{
-public:
-    ~GlobalBufferAutoRelease()
-    {
-        if (Buffer)
-            FMemory::Free(Buffer);
-        Buffer = nullptr;
-        BufferSize = 0;
-    }
-};
-
-static GlobalBufferAutoRelease Dummy;
-#endif
-
 FFunctionTranslator::FFunctionTranslator(UFunction* InFunction, bool IsDelegate)
     : ArgumentDefaultValues(nullptr)    // 初始化默认参数缓存指针,确保函数刷新时可以安全清理旧缓存
 {
@@ -103,10 +72,6 @@ void FFunctionTranslator::Init(UFunction* InFunction, bool IsDelegate)
     FunctionName = Function->GetFName();
 #endif
     ParamsBufferSize = InFunction->PropertiesSize > InFunction->ParmsSize ? InFunction->PropertiesSize : InFunction->ParmsSize;
-
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-    RequireBuffer(ParamsBufferSize);
-#endif
 
     if (IsDelegate)
     {
@@ -290,11 +255,7 @@ void FFunctionTranslator::Call(struct pesapi_ffi* Apis, pesapi_callback_info Inf
     pesapi_env Env = Apis->get_env(Info);
 
     // 参数缓冲区必须在函数刷新之后分配，确保使用新的 ParamsBufferSize。
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-    void* Params = Buffer;
-#else
     void* Params = ParamsBufferSize > 0 ? FMemory_Alloca(ParamsBufferSize) : nullptr;
-#endif
 
     if ((CallFunctionPtr->FunctionFlags & FUNC_Native) && !(CallFunctionPtr->FunctionFlags & FUNC_Net) &&
         !CallFunctionPtr->HasAnyFunctionFlags(FUNC_UbergraphFunction))
@@ -454,11 +415,7 @@ void FFunctionTranslator::FastCall(
 
 void FFunctionTranslator::Call(struct pesapi_ffi* Apis, pesapi_callback_info Info, std::function<void(void*)> OnCall)
 {
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-    void* Params = Buffer;
-#else
     void* Params = ParamsBufferSize > 0 ? FMemory_Alloca(ParamsBufferSize) : nullptr;
-#endif
     if (Params)
         FMemory::Memzero(Params, ParamsBufferSize);
 
@@ -527,7 +484,12 @@ void FFunctionTranslator::CallJs(struct pesapi_ffi* Apis, pesapi_env Env, pesapi
     PropertyMacro* NextParam = nullptr;
     ON_SCOPE_EXIT
     {
-        // Step copies out parameters into the temporary frame too. Destroy only the initialized range after writeback.
+        // The frame holds a real copy of every parameter slot initialized below: the const reference parameters that
+        // the blueprint VM copies into it (EX_LocalOutVariable), the return value slot, and the out parameters written
+        // back afterwards. Destroy the initialized range once the values are back in the caller's memory.
+        // This also runs when the script throws, because a pending exception never comes back through the normal
+        // return path. The range stays empty when the call does not come from the blueprint VM, so the caller keeps
+        // the ownership in that case.
         for (auto* Property = FirstParam; Property != NextParam; Property = static_cast<PropertyMacro*>(Property->Next))
         {
             Property->DestroyValue_InContainer(Params);
@@ -540,7 +502,8 @@ void FFunctionTranslator::CallJs(struct pesapi_ffi* Apis, pesapi_env Env, pesapi
 
     if (CallByBP)
     {
-        // Script can re-enter the VM before these parameters are written back and destroyed.
+        // A dedicated frame per call: the script can re-enter the VM before these parameters are written back and
+        // destroyed, and a shared buffer would let the inner call overwrite the outer call's frame.
         Params = ParamsBufferSize > 0 ? FMemory_Alloca(ParamsBufferSize) : nullptr;
 
         if (Params)
@@ -680,11 +643,7 @@ void FExtensionMethodTranslator::CallExtensionThunk(struct pesapi_ffi* Apis, pes
 
 void FExtensionMethodTranslator::CallExtension(struct pesapi_ffi* Apis, pesapi_callback_info Info)
 {
-#if defined(USE_GLOBAL_PARAMS_BUFFER)
-    void* Params = Buffer;
-#else
     void* Params = ParamsBufferSize > 0 ? FMemory_Alloca(ParamsBufferSize) : nullptr;
-#endif
 
     if (Params)
         Function->InitializeStruct(Params);
