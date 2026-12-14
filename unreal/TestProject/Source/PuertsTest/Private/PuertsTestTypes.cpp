@@ -2,6 +2,8 @@
 #include "UEDataBinding.hpp"
 #include "HAL/PlatformTime.h"
 #include "UObject/Package.h"
+#include "UObject/Stack.h"
+#include "UObject/UnrealType.h"
 
 int32 UPuertsTestObject::LiveCount = 0;
 
@@ -281,6 +283,35 @@ int32 UPuertsTestMixinTarget::CallImplEvent(int32 Value)
 FString UPuertsTestMixinTarget::CallNativeEvent(const FString& S)
 {
     return NativeEvent(S);
+}
+
+int32 UPuertsTestMixinTarget::CallReadCountedFromVM(const FPuertsTestCountedStruct& Value)
+{
+    UFunction* Caller = FindFunctionChecked(GET_FUNCTION_NAME_CHECKED(UPuertsTestMixinTarget, CallReadCountedFromVM));
+    UFunction* Target = FindFunctionChecked(GET_FUNCTION_NAME_CHECKED(UPuertsTestMixinTarget, ReadCounted));
+    auto* Input = Caller->FindPropertyByName(TEXT("Value"));
+    check(Input);
+
+    // The same VM call as a Blueprint passing one of its reference parameters to ReadCounted.
+    TArray<uint8> Code;
+    auto EmitPointer = [&Code](const void* Pointer)
+    {
+        const ScriptPointerType Operand = reinterpret_cast<UPTRINT>(Pointer);
+        Code.Append(reinterpret_cast<const uint8*>(&Operand), sizeof(Operand));
+    };
+    Code.Add(EX_FinalFunction);
+    EmitPointer(Target);
+    Code.Add(EX_LocalOutVariable);
+    EmitPointer(Input);
+    Code.Add(EX_EndFunctionParms);
+
+    FOutParmRec InputRef{Input, reinterpret_cast<uint8*>(const_cast<FPuertsTestCountedStruct*>(&Value)), nullptr};
+    FFrame Frame(this, Caller, nullptr);
+    Frame.Code = Code.GetData();
+    Frame.OutParms = &InputRef;
+    int32 Result = 0;
+    Frame.Step(this, &Result);
+    return Result;
 }
 
 int32 UPuertsTestMixinTarget::LoopImplEvent(int32 Count)
