@@ -73,9 +73,8 @@ use demo project to know puerts-webgl ｜ 利用demo项目了解PuerTS-WebGL
     - git clone `https://github.com/Tencent/puerts.git`
     - open Package Manager
     - click `+`
-    - select `Add from File`
-    - select [your cloned path]/unity/upms/webgl
-    - click `Add`
+    - select `Add package from disk...` or `Install package from disk...`, depending on your Unity version
+    - open [your cloned path]/unity/upms/webgl/package.json
     </details>
     
 3. Install puerts-webgl-jsbuild（in first time） | 安装jsbuild组件（首次运行需要）：
@@ -87,9 +86,8 @@ use demo project to know puerts-webgl ｜ 利用demo项目了解PuerTS-WebGL
     - git clone `https://github.com/zombieyang/puerts_unity_webgl_demo.git`
     - open Package Manager
     - click `+`
-    - select `Add from File`
-    - select [your cloned path]/packages/webgl-jsbuild/upm/package.json 
-    - click `Add`
+    - select `Add package from disk...` or `Install package from disk...`, depending on your Unity version
+    - open [your cloned path]/packages/webgl-jsbuild/upm/package.json
     </details>
 
 > You can also copy all the code into your Assets directory. But I don't recommend it.
@@ -101,7 +99,7 @@ use demo project to know puerts-webgl ｜ 利用demo项目了解PuerTS-WebGL
 > Jsbuild包基本只用于示例，大部份情况下最终你都需要自己定制jsbuild代码，因此目前也没有把jsbuild传到openupm
 
 #### About WeChat minigame | 关于微信小游戏？
-[点我](./minigame.md)
+[English](https://github.com/Tencent/puerts/blob/master/doc/unity/en/tutorial/wxMinigame.md) | [中文](https://github.com/Tencent/puerts/blob/master/doc/unity/zhcn/tutorial/wxMinigame.md)
   
 
 ----------------------------------------------
