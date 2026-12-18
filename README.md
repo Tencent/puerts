@@ -167,12 +167,12 @@ Resources/my-agent/
 
 ### Changelog
 
-* [unreal](doc/unreal/en/changelog.md)
-* [unity](unity/Assets/core/upm/changelog.md)
+* [unreal](unreal/changelog.md)
+* [unity](unity/changelog.md)
 
 ### Known issues
 
-* [unreal](doc/unreal/en/bugs.md)
+* [unreal (Chinese)](doc/unreal/zhcn/bugs.md)
 * [unity](doc/unity/en/bugs.md)
 
 ---
@@ -379,8 +379,8 @@ Resources/my-agent/
 
 ### 改动日志
 
-* [unreal](doc/unreal/zhcn/changelog.md)
-* [unity](unity/Assets/core/upm/changelog-hans.md)
+* [unreal](unreal/changelog-hans.md)
+* [unity](unity/changelog-hans.md)
 
 ### 已知问题与解决办法
 
