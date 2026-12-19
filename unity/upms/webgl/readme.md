@@ -66,7 +66,7 @@ use demo project to know puerts-webgl ｜ 利用demo项目了解PuerTS-WebGL
     </details>
 
     <details>
-    <summary>Add from Git</summary>
+    <summary>Add from disk</summary>
 
     带有upm的unity版本，可以使用这种方式安装
     
@@ -79,7 +79,7 @@ use demo project to know puerts-webgl ｜ 利用demo项目了解PuerTS-WebGL
     
 3. Install puerts-webgl-jsbuild（in first time） | 安装jsbuild组件（首次运行需要）：
     <details>
-    <summary>Add from Git</summary>
+    <summary>Add from disk</summary>
 
     带有upm的unity版本，可以使用这种方式安装
     
