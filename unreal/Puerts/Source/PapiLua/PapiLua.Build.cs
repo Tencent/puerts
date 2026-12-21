@@ -18,8 +18,9 @@ public class PapiLua : ModuleRules
         CppCompileWarningSettings.ShadowVariableWarningLevel = WarningLevel.Warning;
         CppCompileWarningSettings.UndefinedIdentifierWarningLevel = WarningLevel.Off;
 #if UE_5_8_OR_LATER
-        // third-party c sources, UE5.8 (BuildSettingsVersion.V7) turns unreachable code into an error by default
+        // third-party c sources, UE5.8/5.9 (BuildSettingsVersion.V7) turns unreachable code and function pointer cast mismatch into errors by default
         CppCompileWarningSettings.UnreachableCodeWarningLevel = WarningLevel.Warning;
+        CppCompileWarningSettings.CastFunctionTypeMismatchWarningLevel = WarningLevel.Off;
 #endif
 #else
         ShadowVariableWarningLevel = WarningLevel.Warning;

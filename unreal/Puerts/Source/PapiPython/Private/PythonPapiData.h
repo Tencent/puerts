@@ -46,6 +46,12 @@ struct FPyEnvGuard
         }
         else
         {
+#if PY_VERSION_HEX >= 0x030C0000
+            // Python 3.12+ updates the GILState TSS slot when attaching Target, restore the previous one on exit so
+            // subsequent PyGILState_Ensure() calls (e.g. UE's PythonScriptPlugin or DestroyEnvRef) stay on the main interpreter
+            PyThreadState* Saved = PyGILState_GetThisThreadState();
+            Prev = (Saved != Target) ? Saved : nullptr;
+#endif
             PyEval_RestoreThread(Target);
             Mode = 2;
         }
@@ -59,6 +65,12 @@ struct FPyEnvGuard
         }
         else if (Mode == 2)
         {
+#if PY_VERSION_HEX >= 0x030C0000
+            if (Prev)
+            {
+                PyThreadState_Swap(Prev);
+            }
+#endif
             PyEval_SaveThread();
         }
     }

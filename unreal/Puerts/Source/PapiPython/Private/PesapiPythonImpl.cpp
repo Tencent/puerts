@@ -971,6 +971,20 @@ static pesapi_value pesapi_get_value_from_ref(pesapi_env env, pesapi_value_ref p
     PyObject* O = ValueRef->Obj;
     if (ValueRef->Weak)
     {
+#if PY_VERSION_HEX >= 0x030D0000
+        PyObject* Strong = nullptr;
+        int Ret = PyWeakref_GetRef(O, &Strong);
+        if (Ret <= 0 || IsNone(Strong))
+        {
+            Py_XDECREF(Strong);
+            if (Ret < 0)
+            {
+                PyErr_Clear();
+            }
+            return nullptr;
+        }
+        return MapperOf(env)->Track(Strong);
+#else
         O = PyWeakref_GetObject(O);
         if (IsNone(O))
         {
@@ -980,6 +994,7 @@ static pesapi_value pesapi_get_value_from_ref(pesapi_env env, pesapi_value_ref p
             }
             return nullptr;
         }
+#endif
     }
     return KeepBorrowed(MapperOf(env), O);
 }

@@ -109,6 +109,41 @@ namespace CSharpParamDefaultValueMetas
             }
         }
         
+        private static readonly HashSet<string> NonDefaultValueMetaKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Comment",
+            "ToolTip",
+            "ShortToolTip",
+            "Category",
+            "DisplayName",
+            "Keywords",
+            "ModuleRelativePath",
+            "WorldContext",
+            "LatentInfo",
+            "DefaultToSelf",
+            "HidePin",
+            "AutoCreateRefTerm",
+            "AdvancedDisplay",
+            "ScriptMethod",
+            "ScriptName",
+            "CompactNodeTitle",
+            "DeprecatedFunction",
+            "DeprecationMessage",
+            "BlueprintInternalUseOnly",
+            "CallableWithoutWorldContext",
+            "UnsafeDuringActorConstruction",
+            "CustomStructureParam",
+            "ArrayParm",
+            "ArrayTypeDependentParams",
+            "MapParam",
+            "SetParam",
+            "DeterminesOutputType",
+            "DynamicOutputParam",
+            "ExpandEnumAsExecs",
+            "ExpandBoolAsExecs",
+            "DevelopmentOnly",
+        };
+
         private static bool IsLatentInfoParameter(UhtFunction function, UhtProperty property)
         {
             return function.MetaData.TryGetValue("LatentInfo", out string? latentInfoParameterName)
@@ -117,7 +152,12 @@ namespace CSharpParamDefaultValueMetas
 
         private static bool TryGetDefaultValue(UhtMetaData metaData, UhtProperty property, out string value)
         {
-            var hasValue = metaData.TryGetValue(property.SourceName, out string? tempValue);
+            bool hasValue = false;
+            string? tempValue = null;
+            if (!NonDefaultValueMetaKeys.Contains(property.SourceName))
+            {
+                hasValue = metaData.TryGetValue(property.SourceName, out tempValue);
+            }
             if (!hasValue)
             {
                 var cppKey = "CPP_Default_" + property.SourceName;
@@ -125,6 +165,16 @@ namespace CSharpParamDefaultValueMetas
             }
             value = tempValue ?? string.Empty;
             return hasValue;
+        }
+
+        private static string EscapeCppStringLiteral(string value)
+        {
+            return value
+                .Replace("\\", "\\\\")
+                .Replace("\"", "\\\"")
+                .Replace("\r", "\\r")
+                .Replace("\n", "\\n")
+                .Replace("\t", "\\t");
         }
         
         private void ExportFunction(UhtFunction uhtFunction, Action declareClassOnce)
@@ -153,7 +203,7 @@ namespace CSharpParamDefaultValueMetas
                         declared = true;
                     }
                     
-                    string escapeDefaultValue = defaultValue.Replace("\"", "\\\"");
+                    string escapeDefaultValue = EscapeCppStringLiteral(defaultValue);
                     if (property is UhtBoolProperty)
                     {
                         escapeDefaultValue = escapeDefaultValue.Replace("true", "True").Replace("false", "False");

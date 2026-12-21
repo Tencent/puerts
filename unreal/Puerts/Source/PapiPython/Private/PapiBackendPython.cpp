@@ -62,21 +62,35 @@ static bool EnsurePythonInitialized()
 // makes a thread state of the main interpreter current if none is (taking the GIL), restores the previous state
 struct FPyThreadScope
 {
-    FPyThreadScope()
+    explicit FPyThreadScope(PyThreadState* Avoid = nullptr)
     {
         Prev = _PyThreadState_UncheckedGet();
         if (!Prev)
         {
-            GILState = PyGILState_Ensure();
-            UseGILState = true;
-            Prev = PyThreadState_Get();
+            if (Avoid && PyGILState_GetThisThreadState() == Avoid)
+            {
+                Prev = PyThreadState_New(PyInterpreterState_Main());
+                PyEval_RestoreThread(Prev);
+                OwnedTemp = true;
+            }
+            else
+            {
+                GILState = PyGILState_Ensure();
+                UseGILState = true;
+                Prev = PyThreadState_Get();
+            }
         }
     }
 
     ~FPyThreadScope()
     {
         PyThreadState_Swap(Prev);
-        if (UseGILState)
+        if (OwnedTemp)
+        {
+            PyThreadState_Clear(Prev);
+            PyThreadState_DeleteCurrent();
+        }
+        else if (UseGILState)
         {
             PyGILState_Release(GILState);
         }
@@ -85,6 +99,7 @@ struct FPyThreadScope
     PyThreadState* Prev = nullptr;
     PyGILState_STATE GILState = PyGILState_UNLOCKED;
     bool UseGILState = false;
+    bool OwnedTemp = false;
 };
 
 FPapiBackendPython::FPapiBackendPython(const FPapiBackendParams& InParams)
@@ -152,7 +167,7 @@ void FPapiBackendPython::DestroyEnvRef(pesapi_env_ref EnvRef)
         return;
     }
     PyThreadState* Sub = SubTState;
-    FPyThreadScope ThreadScope;
+    FPyThreadScope ThreadScope(Sub);
     check(ThreadScope.Prev != Sub);
     PyThreadState_Swap(Sub);
     if (EnvRef)

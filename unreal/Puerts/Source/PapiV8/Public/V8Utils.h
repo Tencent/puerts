@@ -236,7 +236,7 @@ public:
         if (Info.Length() < TypesExpect.size())
         {
             ThrowException(Info.GetIsolate(), FString::Printf(TEXT("Bad parameters, the function expect %d, but  %d provided."),
-                                                  TypesExpect.size(), Info.Length()));
+                                                  static_cast<int>(TypesExpect.size()), Info.Length()));
             return false;
         }
 
