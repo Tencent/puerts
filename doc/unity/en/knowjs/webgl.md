@@ -21,4 +21,4 @@ Thanks to the browser's JIT ability, PuerTS has overwhelming advantages over xLu
 |xLua WebGL   |    6200ms    |
 |Puerts WebGL |   165ms     |
 
-WebGL support is currently available in the form of a third-party package, see: [PuerTS-WebGL](https://github.com/zombieyang/puerts_unity_webgl_demo/edit/master/README.md)
+PuerTS provides WebGL support as a separate package. See [PuerTS-WebGL](https://github.com/Tencent/puerts/tree/master/unity/upms/webgl) for installation instructions.
