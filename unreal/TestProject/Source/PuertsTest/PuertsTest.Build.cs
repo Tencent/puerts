@@ -7,7 +7,23 @@ public class PuertsTest : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         bEnableExceptions = true;
 
-        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "JsEnv", "ScriptEnv", "PapiV8", "PapiQuickjs", "PapiLua", "PapiPython" });
+        bool bIsWasm = Target.Platform.ToString() == "Wasm";
+        bool bWithV8 = !bIsWasm;
+        bool bWithPython = !bIsWasm &&
+            (Target.Platform == UnrealTargetPlatform.Win64 || Target.Platform == UnrealTargetPlatform.Mac || Target.Platform == UnrealTargetPlatform.Linux);
+
+        PublicDefinitions.Add("PUERTS_TEST_WITH_V8=" + (bWithV8 ? "1" : "0"));
+        PublicDefinitions.Add("PUERTS_TEST_WITH_PYTHON=" + (bWithPython ? "1" : "0"));
+
+        PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "ScriptEnv", "PapiQuickjs", "PapiLua" });
+        if (bWithV8)
+        {
+            PublicDependencyModuleNames.AddRange(new string[] { "JsEnv", "PapiV8" });
+        }
+        if (bWithPython)
+        {
+            PublicDependencyModuleNames.Add("PapiPython");
+        }
         PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
 
         if (Target.bBuildEditor)

@@ -1,11 +1,14 @@
 #include "Misc/AutomationTest.h"
-#include "PapiBackendPython.h"
 #include "PuertsTestRunner.h"
 #include "PuertsTestTypes.h"
+#if PUERTS_TEST_WITH_PYTHON
+#include "PapiBackendPython.h"
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#define PUERTS_TEST_FLAGS (EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+#define PUERTS_TEST_FLAGS (EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+#define PUERTS_EDITOR_TEST_FLAGS (EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 using PuertsTest::EBackend;
 
@@ -25,6 +28,7 @@ bool RunPlain(FAutomationTestBase& Test, EBackend Backend, const TCHAR* Module, 
     return Finish(Test, PuertsTest::RunScript(Test, Backend, Module, Name));
 }
 
+#if PUERTS_TEST_WITH_PYTHON
 bool RunPython(FAutomationTestBase& Test, const TCHAR* Module, const TCHAR* Name)
 {
     if (!PUERTS_NAMESPACE::FPapiBackendPython::IsAvailable())
@@ -34,6 +38,7 @@ bool RunPython(FAutomationTestBase& Test, const TCHAR* Module, const TCHAR* Name
     }
     return RunPlain(Test, EBackend::Python, Module, Name);
 }
+#endif
 
 bool RunWebSocket(FAutomationTestBase& Test, EBackend Backend)
 {
@@ -79,17 +84,27 @@ bool RunJsObject(FAutomationTestBase& Test, EBackend Backend)
 }    // namespace
 
 // every test is registered as Puerts.Functional.<Backend>.<Name>
-#define PUERTS_BACKEND_TEST(Backend, Name, Body)                                                                                 \
-    IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuertsTest_##Backend##_##Name, "Puerts.Functional." #Backend "." #Name, PUERTS_TEST_FLAGS) \
-    bool FPuertsTest_##Backend##_##Name::RunTest(const FString& Parameters)                                                      \
-    {                                                                                                                            \
-        const EBackend B = EBackend::Backend;                                                                                    \
-        return Body;                                                                                                             \
+#define PUERTS_BACKEND_TEST_EX(Backend, Name, Flags, Body)                                                                 \
+    IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuertsTest_##Backend##_##Name, "Puerts.Functional." #Backend "." #Name, Flags)       \
+    bool FPuertsTest_##Backend##_##Name::RunTest(const FString& Parameters)                                                \
+    {                                                                                                                      \
+        const EBackend B = EBackend::Backend;                                                                              \
+        return Body;                                                                                                       \
     }
 
+#define PUERTS_BACKEND_TEST(Backend, Name, Body) PUERTS_BACKEND_TEST_EX(Backend, Name, PUERTS_TEST_FLAGS, Body)
+
+#if PUERTS_TEST_WITH_V8
 #define PUERTS_TEST(Name, Body)         \
     PUERTS_BACKEND_TEST(V8, Name, Body) \
     PUERTS_BACKEND_TEST(Quickjs, Name, Body)
+#define PUERTS_EDITOR_TEST(Name, Body)                              \
+    PUERTS_BACKEND_TEST_EX(V8, Name, PUERTS_EDITOR_TEST_FLAGS, Body) \
+    PUERTS_BACKEND_TEST_EX(Quickjs, Name, PUERTS_EDITOR_TEST_FLAGS, Body)
+#else
+#define PUERTS_TEST(Name, Body) PUERTS_BACKEND_TEST(Quickjs, Name, Body)
+#define PUERTS_EDITOR_TEST(Name, Body) PUERTS_BACKEND_TEST_EX(Quickjs, Name, PUERTS_EDITOR_TEST_FLAGS, Body)
+#endif
 
 #define PUERTS_SCRIPT_TEST(Name, Module) PUERTS_TEST(Name, RunPlain(*this, B, TEXT(Module), TEXT(#Name)))
 
@@ -111,15 +126,17 @@ PUERTS_SCRIPT_TEST(Promises, "tests/promises")
 PUERTS_SCRIPT_TEST(ArrayBuffer, "tests/array_buffer")
 PUERTS_SCRIPT_TEST(ContainerElementTypes, "tests/container_element_types")
 // blueprints and user defined structs changed and recompiled, needs the editor
-PUERTS_SCRIPT_TEST(Blueprint, "tests/blueprint")
+PUERTS_EDITOR_TEST(Blueprint, RunPlain(*this, B, TEXT("tests/blueprint"), TEXT("Blueprint")))
 
 PUERTS_TEST(WebSocket, RunWebSocket(*this, B))
 PUERTS_TEST(Timers, RunTimers(*this, B))
 PUERTS_TEST(JsObject, RunJsObject(*this, B))
 
+#if PUERTS_TEST_WITH_V8
 // FJsEnv (v8 only) loads puerts/module_node.js and has blueprint.mixin by default, as the env of the old versions
 PUERTS_BACKEND_TEST(
     V8, JsEnvDefaults, Finish(*this, PuertsTest::RunScript(*this, B, TEXT("tests/jsenv_defaults"), TEXT("JsEnvDefaults"), true)))
+#endif
 
 // the lua tests (tests/lua/*.lua) run with the lua backend only, baselines are Baseline/Lua/<Name>.txt
 #define PUERTS_LUA_TEST(Name, Module) PUERTS_BACKEND_TEST(Lua, Name, RunPlain(*this, B, TEXT(Module), TEXT(#Name)))
@@ -131,8 +148,9 @@ PUERTS_LUA_TEST(Delegates, "tests/lua/delegates")
 PUERTS_LUA_TEST(Lifecycle, "tests/lua/lifecycle")
 PUERTS_LUA_TEST(Modules, "tests/lua/modules")
 PUERTS_LUA_TEST(Errors, "tests/lua/errors")
-PUERTS_LUA_TEST(Blueprint, "tests/lua/blueprint")
+PUERTS_BACKEND_TEST_EX(Lua, Blueprint, PUERTS_EDITOR_TEST_FLAGS, RunPlain(*this, B, TEXT("tests/lua/blueprint"), TEXT("Blueprint")))
 
+#if PUERTS_TEST_WITH_PYTHON
 // the python tests (tests/python/*.py) run with the python backend only, baselines are Baseline/Python/<Name>.txt; skipped
 // (with a warning) if python is not available, e.g. UE4 (python 3.7) or an engine without the Python3 module
 #define PUERTS_PYTHON_TEST(Name, Module) PUERTS_BACKEND_TEST(Python, Name, RunPython(*this, TEXT(Module), TEXT(#Name)))
@@ -144,6 +162,7 @@ PUERTS_PYTHON_TEST(Delegates, "tests/python/delegates")
 PUERTS_PYTHON_TEST(Lifecycle, "tests/python/lifecycle")
 PUERTS_PYTHON_TEST(Modules, "tests/python/modules")
 PUERTS_PYTHON_TEST(Errors, "tests/python/errors")
-PUERTS_PYTHON_TEST(Blueprint, "tests/python/blueprint")
+PUERTS_BACKEND_TEST_EX(Python, Blueprint, PUERTS_EDITOR_TEST_FLAGS, RunPython(*this, TEXT("tests/python/blueprint"), TEXT("Blueprint")))
+#endif
 
 #endif

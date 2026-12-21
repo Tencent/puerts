@@ -11,7 +11,7 @@
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 
-#if WITH_DEV_AUTOMATION_TESTS
+#if WITH_DEV_AUTOMATION_TESTS && PUERTS_TEST_WITH_V8
 
 // Benchmarks are kept out of the Puerts.Functional group so that functional runs stay fast.
 // Results: Saved/PuertsBench/<label>.json (label from -PuertsBenchLabel=, defaults to "latest").

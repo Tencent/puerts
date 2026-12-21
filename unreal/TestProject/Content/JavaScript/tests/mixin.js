@@ -156,6 +156,7 @@ step(() => {
     });
 });
 
+if (BP.DescribeFunction(undefined, '') !== 'no editor') {
 // Tencent/puerts#2362: a TS class chain mixin'd onto a blueprint chain (blueprint B derived from blueprint A, both
 // derived from the native mixin target). B must get its own mixin instead of reusing the mixed function of A: the
 // duplicate of a mixed function carries the js generated function magic of the parent, so the mixin of B rebinds the
@@ -239,5 +240,6 @@ step(() => {
             'live count back to the baseline after the script wrapper is collected');
     });
 });
+}
 
 run();

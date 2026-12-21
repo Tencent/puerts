@@ -17,7 +17,7 @@
       "Name": "ScriptEnv",
       "Type": "Runtime",
       "LoadingPhase": "PreDefault",
-      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux" ]
+      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux", "Wasm" ]
     },
     {
       "Name": "PapiV8",
@@ -29,13 +29,13 @@
       "Name": "PapiQuickjs",
       "Type": "Runtime",
       "LoadingPhase": "PreDefault",
-      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux" ]
+      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux", "Wasm" ]
     },
     {
       "Name": "PapiLua",
       "Type": "Runtime",
       "LoadingPhase": "PreDefault",
-      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux" ]
+      "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux", "Wasm" ]
     },
     {
       "Name": "PapiPythonPreload",

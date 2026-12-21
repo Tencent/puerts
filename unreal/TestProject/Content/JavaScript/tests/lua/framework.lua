@@ -25,8 +25,15 @@ end
 
 -- the absolute paths of the scripts (chunk names, may be shortened by lua) are replaced by <js-root>
 local function normalizePath(s)
-    s = s:gsub('[^%s\'"]*JavaScript[\\/]', '<js-root>/')
-    return (s:gsub('\\', '/'))
+    s = s:gsub('\\', '/')
+    local n
+    s, n = s:gsub('[^%s\'"]*JavaScript/', '<js-root>/')
+    if n == 0 then
+        -- packaged builds load scripts from pak where debugPath is relative to JavaScript/
+        s = s:gsub('^(tests/)', '<js-root>/%1')
+        s = s:gsub('^(puerts/)', '<js-root>/%1')
+    end
+    return s
 end
 
 local fmt

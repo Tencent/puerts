@@ -84,15 +84,20 @@ public class ScriptEnv : ModuleRules
         PublicIncludePaths.AddRange(new string[] { Path.Combine(HeaderPath, "websocketpp") });
         PublicIncludePaths.AddRange(new string[] { Path.Combine(HeaderPath, "asio") });
 
-        string coreJSPath = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "Content"));
-        string destDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "..", "Content"));
-        DirectoryCopy(coreJSPath, destDirName, true);
+        lock (CopyLock)
+        {
+            string coreJSPath = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "Content"));
+            string destDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "..", "Content"));
+            DirectoryCopy(coreJSPath, destDirName, true);
 
-        // 每次build时拷贝一些手写的.d.ts到Typing目录以同步更新
-        string srcDtsDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "Typing"));
-        string dstDtsDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "..", "Typing"));
-        DirectoryCopy(srcDtsDirName, dstDtsDirName, true);
+            // 每次build时拷贝一些手写的.d.ts到Typing目录以同步更新
+            string srcDtsDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "Typing"));
+            string dstDtsDirName = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "..", "Typing"));
+            DirectoryCopy(srcDtsDirName, dstDtsDirName, true);
+        }
     }
+
+    private static readonly object CopyLock = new object();
 
     private static void DirectoryCopy(string sourceDirName, string destDirName, bool copySubDirs)
     {

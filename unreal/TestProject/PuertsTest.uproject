@@ -15,6 +15,11 @@
 		{
 			"Name": "Puerts",
 			"Enabled": true
+		},
+		{
+			"Name": "WasmDeviceProfileSelector",
+			"Enabled": true,
+			"Optional": true
 		}
 	]
 }

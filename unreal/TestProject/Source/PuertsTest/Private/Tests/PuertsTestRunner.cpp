@@ -1,12 +1,16 @@
 #include "PuertsTestRunner.h"
 
 #include "ScriptEnv.h"
-#include "JsEnv.h"
 #include "ScriptEnvMixinApi.h"
+#if PUERTS_TEST_WITH_V8
+#include "JsEnv.h"
 #include "PapiBackendV8.h"
+#endif
 #include "PapiBackendQuickjs.h"
 #include "PapiBackendLua.h"
+#if PUERTS_TEST_WITH_PYTHON
 #include "PapiBackendPython.h"
+#endif
 #include "PuertsTestTypes.h"
 #include "Containers/Ticker.h"
 #include "UECompatible.h"
@@ -56,6 +60,13 @@ static void CompareBaseline(FAutomationTestBase& Test, EBackend Backend, const F
     }
     if (bUpdate || !bLoaded)
     {
+#if !WITH_EDITOR
+        if (!bUpdate)
+        {
+            Test.AddError(FString::Printf(TEXT("baseline missing: %s"), *File));
+            return;
+        }
+#endif
         FString Shared;
         if (BackendFile != SharedFile && FFileHelper::LoadFileToString(Shared, *SharedFile) &&
             Shared.Replace(TEXT("\r\n"), TEXT("\n")) == Actual)
@@ -72,6 +83,10 @@ static void CompareBaseline(FAutomationTestBase& Test, EBackend Backend, const F
     }
 
     Expected.ReplaceInline(TEXT("\r\n"), TEXT("\n"));
+#if !WITH_EDITOR
+    // FStructWrapper uses GetPathName() in WITH_EDITOR and GetName() in non-editor builds (StructWrapper.cpp)
+    Expected.ReplaceInline(TEXT("/Script/PuertsTest."), TEXT(""));
+#endif
     if (Expected == Actual)
     {
         return;
@@ -126,10 +141,16 @@ static PUERTS_NAMESPACE::FPapiBackendFactory BackendFactory(EBackend Backend)
             return &PUERTS_NAMESPACE::FPapiBackendQuickjs::Create;
         case EBackend::Lua:
             return &PUERTS_NAMESPACE::FPapiBackendLua::Create;
+#if PUERTS_TEST_WITH_PYTHON
         case EBackend::Python:
             return &PUERTS_NAMESPACE::FPapiBackendPython::Create;
-        default:
+#endif
+#if PUERTS_TEST_WITH_V8
+        case EBackend::V8:
             return &PUERTS_NAMESPACE::FPapiBackendV8::Create;
+#endif
+        default:
+            return nullptr;
     }
 }
 
@@ -141,22 +162,37 @@ UPuertsTestReporter* RunScript(
 
     {
         // FJsEnv (v8) has blueprint.mixin and puerts/module_node.js by default, FScriptEnv has none of them
+#if PUERTS_TEST_WITH_V8
         TUniquePtr<PUERTS_NAMESPACE::FJsEnv> JsEnv;
+#endif
         TUniquePtr<PUERTS_NAMESPACE::FScriptEnv> ScriptEnv;
+        PUERTS_NAMESPACE::FScriptEnv* Env = nullptr;
         if (bJsEnv)
         {
+#if PUERTS_TEST_WITH_V8
             JsEnv = MakeUnique<PUERTS_NAMESPACE::FJsEnv>();
+            Env = static_cast<PUERTS_NAMESPACE::FScriptEnv*>(JsEnv.Get());
+#else
+            Test.AddError(TEXT("FJsEnv requires V8 backend (PUERTS_TEST_WITH_V8=1)"));
+            return Reporter;
+#endif
         }
         else
         {
-            ScriptEnv = MakeUnique<PUERTS_NAMESPACE::FScriptEnv>(BackendFactory(Backend));
+            PUERTS_NAMESPACE::FPapiBackendFactory Factory = BackendFactory(Backend);
+            if (!Factory)
+            {
+                Test.AddError(FString::Printf(TEXT("backend %s is disabled in this build"), BackendName(Backend)));
+                return Reporter;
+            }
+            ScriptEnv = MakeUnique<PUERTS_NAMESPACE::FScriptEnv>(Factory);
             // blueprint.mixin of the js scripts (tests/mixin.js), the env does not have it by default
             if (Backend == EBackend::V8 || Backend == EBackend::Quickjs)
             {
                 PUERTS_NAMESPACE::EnableMixin(*ScriptEnv);
             }
+            Env = ScriptEnv.Get();
         }
-        PUERTS_NAMESPACE::FScriptEnv* Env = bJsEnv ? static_cast<PUERTS_NAMESPACE::FScriptEnv*>(JsEnv.Get()) : ScriptEnv.Get();
         TArray<TPair<FString, UObject*>> Arguments;
         Arguments.Add(TPair<FString, UObject*>(TEXT("Reporter"), Reporter));
         Env->Start(Module, Arguments);
@@ -177,7 +213,9 @@ UPuertsTestReporter* RunScript(
         }
 
         Reporter->OnStep.Clear();
+#if PUERTS_TEST_WITH_V8
         JsEnv.Reset();
+#endif
         ScriptEnv.Reset();
     }
     CollectAllGarbage();

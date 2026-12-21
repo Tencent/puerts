@@ -3,6 +3,14 @@
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 
+#ifndef PUERTS_TEST_WITH_V8
+#define PUERTS_TEST_WITH_V8 1
+#endif
+
+#ifndef PUERTS_TEST_WITH_PYTHON
+#define PUERTS_TEST_WITH_PYTHON 1
+#endif
+
 class UPuertsTestReporter;
 
 namespace PuertsTest
