@@ -5,6 +5,8 @@
 const { test, step, eq, assert, catchError, run } = require('./framework.js');
 
 const enabled = typeof WebSocketPP === 'function';
+// browser/worker backends (PapiWasm) provide the standard W3C WebSocket natively without WebSocketPP
+const hasNativeWebSocket = !enabled && typeof self === 'object' && typeof WebSocket === 'function';
 
 function pollUntil(raw, cond, timeoutMs) {
     const start = Date.now();
@@ -15,7 +17,7 @@ function pollUntil(raw, cond, timeoutMs) {
 }
 
 test('availability', () => {
-    eq(typeof WebSocket, enabled ? 'function' : 'undefined', 'WebSocket is defined with WebSocketPP');
+    eq(typeof WebSocket, enabled || hasNativeWebSocket ? 'function' : 'undefined', 'WebSocket is defined with WebSocketPP');
 });
 
 if (enabled) {

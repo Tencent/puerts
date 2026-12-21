@@ -7,7 +7,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
-#define PUERTS_TEST_FLAGS (EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+#define PUERTS_TEST_FLAGS \
+    (EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
 #define PUERTS_EDITOR_TEST_FLAGS (EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 using PuertsTest::EBackend;
@@ -84,12 +85,12 @@ bool RunJsObject(FAutomationTestBase& Test, EBackend Backend)
 }    // namespace
 
 // every test is registered as Puerts.Functional.<Backend>.<Name>
-#define PUERTS_BACKEND_TEST_EX(Backend, Name, Flags, Body)                                                                 \
-    IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuertsTest_##Backend##_##Name, "Puerts.Functional." #Backend "." #Name, Flags)       \
-    bool FPuertsTest_##Backend##_##Name::RunTest(const FString& Parameters)                                                \
-    {                                                                                                                      \
-        const EBackend B = EBackend::Backend;                                                                              \
-        return Body;                                                                                                       \
+#define PUERTS_BACKEND_TEST_EX(Backend, Name, Flags, Body)                                                           \
+    IMPLEMENT_SIMPLE_AUTOMATION_TEST(FPuertsTest_##Backend##_##Name, "Puerts.Functional." #Backend "." #Name, Flags) \
+    bool FPuertsTest_##Backend##_##Name::RunTest(const FString& Parameters)                                          \
+    {                                                                                                                \
+        const EBackend B = EBackend::Backend;                                                                        \
+        return Body;                                                                                                 \
     }
 
 #define PUERTS_BACKEND_TEST(Backend, Name, Body) PUERTS_BACKEND_TEST_EX(Backend, Name, PUERTS_TEST_FLAGS, Body)
@@ -98,9 +99,14 @@ bool RunJsObject(FAutomationTestBase& Test, EBackend Backend)
 #define PUERTS_TEST(Name, Body)         \
     PUERTS_BACKEND_TEST(V8, Name, Body) \
     PUERTS_BACKEND_TEST(Quickjs, Name, Body)
-#define PUERTS_EDITOR_TEST(Name, Body)                              \
+#define PUERTS_EDITOR_TEST(Name, Body)                               \
     PUERTS_BACKEND_TEST_EX(V8, Name, PUERTS_EDITOR_TEST_FLAGS, Body) \
     PUERTS_BACKEND_TEST_EX(Quickjs, Name, PUERTS_EDITOR_TEST_FLAGS, Body)
+#elif PUERTS_TEST_WITH_WASM
+#define PUERTS_TEST(Name, Body)              \
+    PUERTS_BACKEND_TEST(Quickjs, Name, Body) \
+    PUERTS_BACKEND_TEST(Wasm, Name, Body)
+#define PUERTS_EDITOR_TEST(Name, Body) PUERTS_BACKEND_TEST_EX(Quickjs, Name, PUERTS_EDITOR_TEST_FLAGS, Body)
 #else
 #define PUERTS_TEST(Name, Body) PUERTS_BACKEND_TEST(Quickjs, Name, Body)
 #define PUERTS_EDITOR_TEST(Name, Body) PUERTS_BACKEND_TEST_EX(Quickjs, Name, PUERTS_EDITOR_TEST_FLAGS, Body)
@@ -162,7 +168,8 @@ PUERTS_PYTHON_TEST(Delegates, "tests/python/delegates")
 PUERTS_PYTHON_TEST(Lifecycle, "tests/python/lifecycle")
 PUERTS_PYTHON_TEST(Modules, "tests/python/modules")
 PUERTS_PYTHON_TEST(Errors, "tests/python/errors")
-PUERTS_BACKEND_TEST_EX(Python, Blueprint, PUERTS_EDITOR_TEST_FLAGS, RunPython(*this, TEXT("tests/python/blueprint"), TEXT("Blueprint")))
+PUERTS_BACKEND_TEST_EX(
+    Python, Blueprint, PUERTS_EDITOR_TEST_FLAGS, RunPython(*this, TEXT("tests/python/blueprint"), TEXT("Blueprint")))
 #endif
 
 #endif

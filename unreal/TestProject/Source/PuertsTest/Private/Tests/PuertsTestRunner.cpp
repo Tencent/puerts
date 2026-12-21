@@ -6,6 +6,9 @@
 #include "JsEnv.h"
 #include "PapiBackendV8.h"
 #endif
+#if PUERTS_TEST_WITH_WASM
+#include "PapiBackendWasm.h"
+#endif
 #include "PapiBackendQuickjs.h"
 #include "PapiBackendLua.h"
 #if PUERTS_TEST_WITH_PYTHON
@@ -125,6 +128,8 @@ const TCHAR* BackendName(EBackend Backend)
             return TEXT("V8");
         case EBackend::Quickjs:
             return TEXT("Quickjs");
+        case EBackend::Wasm:
+            return TEXT("Wasm");
         case EBackend::Lua:
             return TEXT("Lua");
         case EBackend::Python:
@@ -141,6 +146,10 @@ static PUERTS_NAMESPACE::FPapiBackendFactory BackendFactory(EBackend Backend)
             return &PUERTS_NAMESPACE::FPapiBackendQuickjs::Create;
         case EBackend::Lua:
             return &PUERTS_NAMESPACE::FPapiBackendLua::Create;
+#if PUERTS_TEST_WITH_WASM
+        case EBackend::Wasm:
+            return &PUERTS_NAMESPACE::FPapiBackendWasm::Create;
+#endif
 #if PUERTS_TEST_WITH_PYTHON
         case EBackend::Python:
             return &PUERTS_NAMESPACE::FPapiBackendPython::Create;
@@ -154,8 +163,8 @@ static PUERTS_NAMESPACE::FPapiBackendFactory BackendFactory(EBackend Backend)
     }
 }
 
-UPuertsTestReporter* RunScript(
-    FAutomationTestBase& Test, EBackend Backend, const FString& Module, const FString& BaselineName, bool bJsEnv)
+UPuertsTestReporter* RunScript(FAutomationTestBase& Test, EBackend Backend, const FString& Module, const FString& BaselineName,
+    bool bJsEnv, std::function<void(UPuertsTestReporter*)> OnDone)
 {
     UPuertsTestReporter* Reporter = NewObject<UPuertsTestReporter>();
     Reporter->AddToRoot();
@@ -187,7 +196,7 @@ UPuertsTestReporter* RunScript(
             }
             ScriptEnv = MakeUnique<PUERTS_NAMESPACE::FScriptEnv>(Factory);
             // blueprint.mixin of the js scripts (tests/mixin.js), the env does not have it by default
-            if (Backend == EBackend::V8 || Backend == EBackend::Quickjs)
+            if (Backend == EBackend::V8 || Backend == EBackend::Quickjs || Backend == EBackend::Wasm)
             {
                 PUERTS_NAMESPACE::EnableMixin(*ScriptEnv);
             }
@@ -235,6 +244,10 @@ UPuertsTestReporter* RunScript(
     if (!BaselineName.IsEmpty())
     {
         CompareBaseline(Test, Backend, BaselineName, Reporter->Notes);
+    }
+    if (OnDone)
+    {
+        OnDone(Reporter);
     }
     return Reporter;
 }

@@ -48,7 +48,20 @@ puerts方案的Unreal版本
 
 ## Wasm 平台支持（UE 5.9+）
 
-UE 5.9+ 的 Wasm 平台默认启用 **QuickJS**（`PapiQuickjs`）与 **Lua**（`PapiLua`）后端，不包含 V8 与 Python（测试工程通过 `PUERTS_TEST_WITH_V8` / `PUERTS_TEST_WITH_PYTHON` 宏自动隔离）。
+UE 5.9+ 的 Wasm 平台默认启用以下三个脚本后端（不包含 V8 与 Python，测试工程通过 `PUERTS_TEST_WITH_V8` / `PUERTS_TEST_WITH_PYTHON` 宏自动隔离）：
+
+- **`PapiWasm`**（`FPapiBackendWasm::Create`）：纯宿主 JS 后端（对标 Unity WebGL 后端），每个 `FScriptEnv` 运行在独立的浏览器 Web Worker 原生 JS 虚拟机（V8 / JavaScriptCore / SpiderMonkey）上，通过 `SharedArrayBuffer` 与 UE GameThread 同步互调，直接享受浏览器原生 JIT 性能与 Chrome DevTools 原生断点、CPU FlameChart 及 Heap Snapshot 调试分析体验。
+- **`PapiQuickjs`**（`FPapiBackendQuickjs::Create`）：Wasm 内嵌 QuickJS 后端。
+- **`PapiLua`**（`FPapiBackendLua::Create`）：Wasm 内嵌 Lua 后端。
+
+在 C++ 中使用浏览器原生 JIT 后端创建脚本环境：
+
+```cpp
+#include "ScriptEnv.h"
+#include "PapiBackendWasm.h"
+
+auto JsEnv = MakeUnique<puerts::FScriptEnv>(&puerts::FPapiBackendWasm::Create);
+```
 
 ### 前置准备
 
@@ -88,7 +101,7 @@ $env:WASM_EMSDK_ROOT = 'E:\repos\emsdk'
 
 ```powershell
 & "$Engine\Engine\Binaries\ThirdParty\Python3\3.13\Win64\python.exe" -I `
-  "$Engine\Engine\Platforms\Wasm\Build\Tools\web\check_stage.py" "$OutDir"
+  "$Engine\Engine\Platforms\Wasm\Build\Tools\deploy\check_stage.py" "$OutDir"
 ```
 
 ### 运行 Wasm 包
@@ -104,18 +117,18 @@ Wasm 运行依赖 `SharedArrayBuffer`，本地 HTTP 服务必须返回 COOP/COEP
 使用支持 WebGPU 的 Chrome 或 Edge 访问：
 - 普通启动（加载空地图）：
   `http://127.0.0.1:8900/index.html`
-- 自动执行全部 Wasm 自动化测试（QuickJS + Lua）：
+- 自动执行全部 Wasm 自动化测试（PapiWasm + QuickJS + Lua）：
   `http://127.0.0.1:8900/index.html?args=%22-ExecCmds%3DAutomation%20RunTests%20Puerts.Functional%3B%20Quit%22%20-TestExit%3D%22Automation%20Test%20Queue%20Empty%22%20-log`
 
-如需仅执行单个后端测试，可将 URL 中的 `Puerts.Functional` 替换为 `Puerts.Functional.Quickjs` 或 `Puerts.Functional.Lua`。
+如需仅执行单个后端测试，可将 URL 中的 `Puerts.Functional` 替换为 `Puerts.Functional.Wasm`、`Puerts.Functional.Quickjs` 或 `Puerts.Functional.Lua`。
 
 ### 查看运行日志与测试结果
 
-打开页面后按 `F12` 切换到开发者工具的 **Console** 面板查看 UE 实时日志。
+打开页面后按 `F12` 切换到开发者工具的 **Console** 面板查看 UE 实时日志（在 **Sources** / **Performance** / **Memory** 面板中可直接对 `PuerTS-PapiWasm-*` Worker 下的业务脚本打断点、采集 JIT CPU 火焰图与 JS 堆快照）。
 
 注意：`RunTests.ps1` 末尾输出的 `succeeded=... warnings=... failed=... notRun=...` 是脚本读取报告文件后自行汇总打印的，浏览器 Console 中不会出现该行。请直接检索以下 UE 原生日志关键词：
 
-- `Found 26 automation tests`：查看发现的测试用例总数（QuickJS 19 项 + Lua 7 项）
+- `Found 45 automation tests`：查看发现的测试用例总数（PapiWasm 19 项 + QuickJS 19 项 + Lua 7 项）
 - `Test Completed. Result=`：逐条查看每个用例的结果（`Result={Success}` 表示通过，`Result={Fail}` 表示失败）
 - `TEST COMPLETE. EXIT CODE:` / `HARNESS EXIT`：查看整体退出码（全部通过为 `0`，存在失败为 `-1`）
 

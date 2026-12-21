@@ -38,6 +38,12 @@
       "WhitelistPlatforms": [ "Win64", "Android", "Mac", "IOS", "Linux", "Wasm" ]
     },
     {
+      "Name": "PapiWasm",
+      "Type": "Runtime",
+      "LoadingPhase": "PreDefault",
+      "WhitelistPlatforms": [ "Wasm" ]
+    },
+    {
       "Name": "PapiPythonPreload",
       "Type": "Runtime",
       "LoadingPhase": "EarliestPossible",
