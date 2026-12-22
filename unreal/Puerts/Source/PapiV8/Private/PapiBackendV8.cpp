@@ -95,6 +95,11 @@ struct pesapi_ffi* FPapiBackendV8::GetApi()
     return &v8impl::g_pesapi_ffi;
 }
 
+void FPapiBackendV8::LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner)
+{
+    LinkOuterImpl(papi_bridge::ToV8(Env), papi_bridge::ToV8(Outer), papi_bridge::ToV8(Inner));
+}
+
 pesapi_env_ref FPapiBackendV8::CreateEnvRef()
 {
     check(!Isolate);

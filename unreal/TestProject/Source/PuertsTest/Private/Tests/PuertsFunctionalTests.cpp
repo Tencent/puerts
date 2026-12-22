@@ -113,6 +113,12 @@ PUERTS_SCRIPT_TEST(Functions, "tests/functions")
 PUERTS_SCRIPT_TEST(Containers, "tests/containers")
 PUERTS_SCRIPT_TEST(Delegates, "tests/delegates")
 PUERTS_SCRIPT_TEST(Lifecycle, "tests/lifecycle")
+#ifdef WITH_OUTER_LINK
+#if PUERTS_TEST_WITH_V8
+PUERTS_BACKEND_TEST(V8, OuterLink, RunPlain(*this, B, TEXT("tests/outer_link"), TEXT("")))
+#endif
+PUERTS_BACKEND_TEST(Quickjs, OuterLink, RunPlain(*this, B, TEXT("tests/outer_link"), TEXT("")))
+#endif
 PUERTS_SCRIPT_TEST(Mixin, "tests/mixin")
 PUERTS_SCRIPT_TEST(CppBinding, "tests/cpp_binding")
 PUERTS_SCRIPT_TEST(Errors, "tests/errors")

@@ -50,10 +50,24 @@ struct TOuterLinker
     }
 };
 
+static constexpr int NativeObjectBaseFieldCount = 4;
+static constexpr int OuterFieldIndex = NativeObjectBaseFieldCount;
+#ifdef WITH_OUTER_LINK
+static constexpr int NativeObjectFieldCount = OuterFieldIndex + 1;
+#else
+static constexpr int NativeObjectFieldCount = NativeObjectBaseFieldCount;
+#endif
+
 V8_INLINE void LinkOuterImpl(v8::Local<v8::Context> Context, v8::Local<v8::Value> Outer, v8::Local<v8::Value> Inner)
 {
 #ifdef WITH_OUTER_LINK
-    Inner.As<v8::Object>()->Set(Context, 0, Outer);
+    if (Outer.IsEmpty() || Inner.IsEmpty() || !Inner->IsObject())
+        return;
+    auto Object = Inner.As<v8::Object>();
+    if (Object->InternalFieldCount() == NativeObjectFieldCount)
+    {
+        Object->SetInternalField(OuterFieldIndex, Outer);
+    }
 #endif
 }
 

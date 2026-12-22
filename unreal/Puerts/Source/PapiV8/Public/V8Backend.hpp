@@ -155,6 +155,10 @@ struct API
     V8_INLINE static void LinkOuter(
         v8::Local<v8::Context> Context, const v8::FunctionCallbackInfo<v8::Value>& info, v8::Local<v8::Value> Inner)
     {
+#if USING_IN_UNREAL_ENGINE
+        if (std::is_convertible<T1*, const UObjectBase*>::value)
+            return;
+#endif
         LinkOuterImpl(Context, info.Holder(), Inner);
     }
 
