@@ -36,8 +36,8 @@ public class PapiWasm : ModuleRules
         {
             string JsLibraryPath = Path.Combine(ModuleDirectory, "Private", "js", "papi_wasm.js").Replace('\\', '/');
             string PortPath = Path.Combine(ModuleDirectory, "Private", "js", "papi_wasm.port.py").Replace('\\', '/');
-            PublicSystemLibraries.Add($"--js-library={JsLibraryPath}");
-            PublicSystemLibraries.Add($"--use-port={PortPath}");
+            PublicSystemLibraries.Add("--js-library="+ JsLibraryPath);
+            PublicSystemLibraries.Add("--use-port=" + PortPath");
             PublicSystemLibraries.Add("-sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE=$PapiWasm");
         }
     }
