@@ -243,8 +243,11 @@ struct API
     inline static void LinkOuter(PApiCallbackEnv env, pesapi_callback_info info, pesapi_value inner)
     {
 #if PUERTS_PESAPI_IN_UE_PLUGIN
-        // the holder may be a UStruct/UObject whose type id is not a registered c++ type id, link the holder object itself
-        PapiDataTransfer::LinkOuter(env.apis, env.env, env.apis->get_this(info), inner);
+        // Match the reflected property path: direct UObject members do not retain their owner.
+        if (!std::is_convertible<T1*, const UObjectBase*>::value)
+        {
+            PapiDataTransfer::LinkOuter(env.apis, env.env, env.apis->get_this(info), inner);
+        }
 #else
         auto outer_ptr = env.apis->get_native_holder_ptr(info);
         auto outer_type_id = env.apis->get_native_holder_typeid(info);

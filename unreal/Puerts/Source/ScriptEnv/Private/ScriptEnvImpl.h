@@ -117,6 +117,11 @@ public:
 
     virtual pesapi_value FindOrAddStruct(pesapi_env Env, UScriptStruct* ScriptStruct, void* Ptr, bool PassByPointer) override;
 
+    virtual void LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner) override
+    {
+        Backend->LinkOuter(Env, Outer, Inner);
+    }
+
     // the wrapper of a delegate is held by DelegateMap (strong) until the delegate is released
     virtual pesapi_value FindOrAddDelegate(
         pesapi_env Env, UObject* Owner, PropertyMacro* Property, void* DelegatePtr, bool PassByPointer) override;

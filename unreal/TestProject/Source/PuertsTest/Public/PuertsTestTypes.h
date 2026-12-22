@@ -570,6 +570,18 @@ struct FPuertsTestMetric
     FString Unit;
 };
 
+USTRUCT()
+struct PUERTSTEST_API FPuertsTestOuter
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    int32 FixedInts[2] = {};
+
+    UPROPERTY()
+    UObject* Objects[2] = {};
+};
+
 // Bridge between JS test scripts and C++ automation tests.
 UCLASS()
 class PUERTSTEST_API UPuertsTestReporter : public UObject
@@ -620,6 +632,9 @@ public:
 
     UFUNCTION()
     static double NowSeconds();
+
+    UFUNCTION()
+    static TArray<FPuertsTestOuter> MakeOuterArray();
 
     // simulates an explicit destroy (Actor::Destroy, level unload): object becomes garbage on the next UE GC
     UFUNCTION(BlueprintCallable)

@@ -11,6 +11,16 @@
 
 namespace PUERTS_NAMESPACE
 {
+void PapiDataTransfer::LinkOuter(struct pesapi_ffi* Apis, pesapi_env Env, pesapi_value Outer, pesapi_value Inner)
+{
+#ifdef WITH_OUTER_LINK
+    if (Outer && Inner)
+    {
+        PapiUtils::ObjectMapperOf(Apis, Env)->LinkOuter(Env, Outer, Inner);
+    }
+#endif
+}
+
 pesapi_value PapiDataTransfer::FindOrAddObject(struct pesapi_ffi* Apis, pesapi_env Env, UClass* Class, UObject* UEObject)
 {
     return PapiUtils::ObjectMapperOf(Apis, Env)->FindOrAdd(Env, Class, UEObject);

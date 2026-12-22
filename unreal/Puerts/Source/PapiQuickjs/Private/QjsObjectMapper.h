@@ -37,6 +37,9 @@ struct ObjectUserData
     bool callFinalize;
     // the object is in the cache (not for a pointer of an unknown class)
     bool cached;
+#ifdef WITH_OUTER_LINK
+    JSValue outer;
+#endif
 };
 
 // the opaque of the tracer object of a function created by create_function, its finalizer runs the finalize of the function

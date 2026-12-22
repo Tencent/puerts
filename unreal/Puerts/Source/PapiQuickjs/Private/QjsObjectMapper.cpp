@@ -33,6 +33,19 @@ static void PApiFuncFinalizer(JSRuntime* rt, JSValue val)
     js_free_rt(rt, data);
 }
 
+#ifdef WITH_OUTER_LINK
+// Report the edge to the cycle collector even during shutdown, when the mapper is gone.
+static void PApiObjectMark(JSRuntime* rt, JSValue val, JS_MarkFunc* mark_func)
+{
+    JSClassID ClassId = 0;
+    auto* Data = static_cast<ObjectUserData*>(JS_GetAnyOpaque(val, &ClassId));
+    if (Data)
+    {
+        JS_MarkValue(rt, Data->outer, mark_func);
+    }
+}
+#endif
+
 static void PApiObjectFinalizer(JSRuntime* rt, JSValue val)
 {
     FCppObjectMapper* mapper = reinterpret_cast<FCppObjectMapper*>(JS_GetRuntimeOpaque1(rt));
@@ -52,6 +65,9 @@ static void PApiObjectFinalizer(JSRuntime* rt, JSValue val)
             mapper->UnBindCppObject(object_udata->typeInfo, object_udata->ptr);
         }
     }
+#ifdef WITH_OUTER_LINK
+    JS_FreeValueRT(rt, object_udata->outer);
+#endif
     js_free_rt(rt, object_udata);
 }
 
@@ -370,6 +386,9 @@ JSValue FCppObjectMapper::FindOrAddCppObject(const void* TypeId, void* Ptr, bool
     object_udata->ptr = Ptr;
     object_udata->callFinalize = false;
     object_udata->cached = false;
+#ifdef WITH_OUTER_LINK
+    object_udata->outer = JS_UNDEFINED;
+#endif
     JS_SetOpaque(Obj, object_udata);
     return Obj;
 }
@@ -405,6 +424,9 @@ void FCppObjectMapper::BindCppObject(const JSClassDefinition* ClassDefinition, v
     if (!object_udata)
     {
         object_udata = (ObjectUserData*) js_malloc(ctx, sizeof(ObjectUserData));
+#ifdef WITH_OUTER_LINK
+        object_udata->outer = JS_UNDEFINED;
+#endif
         JS_SetOpaque(Obj, object_udata);
     }
     object_udata->typeInfo = ClassDefinition;
@@ -554,6 +576,9 @@ void FCppObjectMapper::Initialize(JSContext* InCtx)
     JSClassDef cls_def = {};
     cls_def.class_name = "__papi_obj";
     cls_def.finalizer = PApiObjectFinalizer;
+#ifdef WITH_OUTER_LINK
+    cls_def.gc_mark = PApiObjectMark;
+#endif
     ClassId = 0;
     JS_NewClassID(rt, &ClassId);
     JS_NewClass(rt, ClassId, &cls_def);
