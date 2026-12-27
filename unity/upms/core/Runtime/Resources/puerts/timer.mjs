@@ -83,8 +83,10 @@ class PriorityQueue {
 }
 
 const removing_timers = new Set();
-const timers = new PriorityQueue([], (a, b) => a.next_time - b.next_time);
+// timers that are due at the same time run in the order in which they were added
+const timers = new PriorityQueue([], (a, b) => a.next_time - b.next_time || a.order - b.order);
 let next = 0;
+let order = 0;
 global.__tgjsRegisterTickHandler(timerUpdate)
 global.__tgjsRegisterTickHandler = undefined;
 
@@ -105,6 +107,7 @@ function timerUpdate() {
             } else {
                 if (time.timeout) {
                     time.next_time = now + time.timeout;
+                    time.order = ++order;
                     timers.push(time);
                 }
                 time.handler(...time.args);
@@ -125,6 +128,7 @@ global.setTimeout = (fn, time, ...arg) => {
     timers.push({
         id:++next,
         next_time: t + Date.now(),
+        order: ++order,
         args: arg,
         handler: fn,
     });
@@ -141,6 +145,7 @@ global.setInterval = (fn, time, ...arg) => {
     timers.push({
         id:++next,
         next_time: t + Date.now(),
+        order: ++order,
         handler: fn,
         args: arg,
         timeout: t
