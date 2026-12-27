@@ -34,11 +34,16 @@ test('register', () => {
         state.afterThrow++;
     }, 0);
 
+    // stop the clock, so that the four timers are due at the same time
+    const realNow = Date.now;
+    const now = realNow();
+    Date.now = () => now;
     for (let i = 0; i < 4; i++) {
         setTimeout(() => {
             state.order.push(i);
         }, 0);
     }
+    Date.now = realNow;
 
     setTimeout(
         function (...args) {
