@@ -112,6 +112,18 @@ test('new containers', () => {
     eq([strSet.Contains('John'), strSet.Contains('Che')], [true, false]);
 });
 
+test('enum keys in dynamic containers', () => {
+    const E = UE.EPuertsTestEnum;
+    const map = UE.NewMap(E, UE.BuiltinInt);
+    map.Add(E.C, 1);
+    map.Add(E.C, 2);
+    eq([map.Num(), map.Get(E.C)], [1, 2]);
+
+    const set = UE.NewSet(E);
+    set.Add(E.C);
+    eq([set.Contains(E.C), set.Contains(E.A)], [true, false]);
+});
+
 test('set index semantics', () => {
     const s = UE.NewSet(UE.BuiltinInt);
     [0, 1, 2].forEach((v) => s.Add(v));
