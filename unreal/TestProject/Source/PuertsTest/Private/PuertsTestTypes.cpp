@@ -348,6 +348,14 @@ void UPuertsTestReporter::Note(const FString& Text)
     Notes.Add(Text);
 }
 
+TArray<FPuertsTestOuter> UPuertsTestReporter::MakeOuterArray()
+{
+    TArray<FPuertsTestOuter> Result;
+    Result.AddDefaulted();
+    Result[0].FixedInts[1] = 42;
+    return Result;
+}
+
 double UPuertsTestReporter::NowSeconds()
 {
     return FPlatformTime::Seconds();

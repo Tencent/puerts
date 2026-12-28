@@ -184,5 +184,11 @@ public:
     virtual void InstallNameFixing(pesapi_env Env, pesapi_value Class, pesapi_callback FixName)
     {
     }
+
+    // Keep Outer alive while Inner borrows its native storage.
+    // set_owner may already hold a callback on Inner.
+    virtual void LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner)
+    {
+    }
 };
 }    // namespace PUERTS_NAMESPACE

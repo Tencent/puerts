@@ -40,6 +40,20 @@ struct pesapi_ffi* FPapiBackendQuickjs::GetApi()
     return &qjsimpl::g_pesapi_ffi;
 }
 
+void FPapiBackendQuickjs::LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner)
+{
+#ifdef WITH_OUTER_LINK
+    auto* Data = CppObjectMapper->GetObjectUserData(*reinterpret_cast<JSValue*>(Inner));
+    if (Data)
+    {
+        // Releasing the old owner may run its finalizer synchronously, even on a cache hit.
+        JSValue Previous = Data->outer;
+        Data->outer = JS_DupValue(Context, *reinterpret_cast<JSValue*>(Outer));
+        JS_FreeValue(Context, Previous);
+    }
+#endif
+}
+
 pesapi_env_ref FPapiBackendQuickjs::CreateEnvRef()
 {
     check(!Runtime);

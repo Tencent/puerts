@@ -107,7 +107,8 @@ public:
         return false;
     }
 
-    explicit FPropertyTranslator(PropertyMacro* InProperty)
+    explicit FPropertyTranslator(PropertyMacro* InProperty, bool bInIsFixedArrayWrapper = false)
+        : bIsFixedArrayWrapper(bInIsFixedArrayWrapper)
     {
         Init(InProperty);
         InitAccessorInfo();
@@ -118,10 +119,21 @@ public:
         Property = InProperty;
         PropertyWeakPtr = InProperty;
         OwnerIsClass = InProperty->GetOwnerClass() != nullptr;
+        // GetOwnerClass() also walks up through containers and UFunctions.
+        // Only skip direct UClass members.
+#if ENGINE_MINOR_VERSION >= 25 || ENGINE_MAJOR_VERSION > 4
+        const bool bDirectOwnerIsClass = InProperty->GetOwner<UClass>() != nullptr;
+#else
+        const bool bDirectOwnerIsClass = Cast<UClass>(InProperty->GetOuter()) != nullptr;
+#endif
         NeedLinkOuter = false;
-        if (!OwnerIsClass)
+        if (!bDirectOwnerIsClass)
         {
-            if ((InProperty->IsA<StructPropertyMacro>() && StructProperty->Struct != FArrayBuffer::StaticStruct() &&
+            if (bIsFixedArrayWrapper ||
+#ifdef PUERTS_FTEXT_AS_OBJECT
+                InProperty->IsA<TextPropertyMacro>() ||
+#endif
+                (InProperty->IsA<StructPropertyMacro>() && StructProperty->Struct != FArrayBuffer::StaticStruct() &&
                     StructProperty->Struct != FArrayBufferValue::StaticStruct() &&
                     StructProperty->Struct != FJsObject::StaticStruct()) ||
                 InProperty->IsA<MapPropertyMacro>() || InProperty->IsA<ArrayPropertyMacro>() || InProperty->IsA<SetPropertyMacro>())
@@ -164,6 +176,10 @@ public:
     bool OwnerIsClass;
 
     bool NeedLinkOuter;
+
+    // Fixed arrays and their elements share the same property.
+    // Remember which one we wrap across editor reloads.
+    bool bIsFixedArrayWrapper;
 
     size_t ParamShallowCopySize = 0;
 

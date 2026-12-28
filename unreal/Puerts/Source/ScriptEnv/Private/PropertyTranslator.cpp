@@ -1053,7 +1053,7 @@ public:
 class FFixArrayReflection : public FPropertyTranslator
 {
 public:
-    explicit FFixArrayReflection(std::unique_ptr<FPropertyTranslator> InInner) : FPropertyTranslator(InInner->Property)
+    explicit FFixArrayReflection(std::unique_ptr<FPropertyTranslator> InInner) : FPropertyTranslator(InInner->Property, true)
     {
         Inner = std::move(InInner);
     }

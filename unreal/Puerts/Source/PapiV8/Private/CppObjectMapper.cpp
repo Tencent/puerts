@@ -126,7 +126,7 @@ v8::MaybeLocal<v8::Function> FCppObjectMapper::CreateFunction(v8::Local<v8::Cont
 void FCppObjectMapper::Initialize(v8::Isolate* InIsolate, v8::Local<v8::Context> InContext)
 {
     auto LocalTemplate = v8::FunctionTemplate::New(InIsolate, PointerNew);
-    LocalTemplate->InstanceTemplate()->SetInternalFieldCount(4);    // 0 Ptr, 1, CDataName
+    LocalTemplate->InstanceTemplate()->SetInternalFieldCount(NativeObjectFieldCount);
     PointerTemplate = v8::UniquePersistent<v8::FunctionTemplate>(InIsolate, LocalTemplate);
     PrivateKey.Reset(InIsolate, v8::Symbol::New(InIsolate));
 }
@@ -239,7 +239,14 @@ v8::Local<v8::FunctionTemplate> FCppObjectMapper::GetTemplateOfClass(v8::Isolate
     {
         auto Template = v8::FunctionTemplate::New(
             Isolate, CDataNew, v8::External::New(Isolate, &(const_cast<JSClassDefinition*>(ClassDefinition)->Data)));
-        Template->InstanceTemplate()->SetInternalFieldCount(4);
+        int FieldCount = NativeObjectFieldCount;
+#if USING_IN_UNREAL_ENGINE && defined(WITH_OUTER_LINK)
+        if (FReflectedTypeTag::IsUClass(ClassDefinition->TypeId))
+        {
+            FieldCount = NativeObjectBaseFieldCount;
+        }
+#endif
+        Template->InstanceTemplate()->SetInternalFieldCount(FieldCount);
 
         JSPropertyInfo* PropertyInfo = ClassDefinition->Properties;
         while (PropertyInfo && PropertyInfo->Name)

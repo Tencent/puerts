@@ -209,12 +209,7 @@ public:
     }
 
     // keeps Outer alive while Inner (a struct / container which points into Outer) is alive
-    FORCEINLINE static void LinkOuter(struct pesapi_ffi* Apis, pesapi_env Env, pesapi_value Outer, pesapi_value Inner)
-    {
-#ifdef WITH_OUTER_LINK
-        Apis->set_property_uint32(Env, Inner, 0, Outer);
-#endif
-    }
+    static void LinkOuter(struct pesapi_ffi* Apis, pesapi_env Env, pesapi_value Outer, pesapi_value Inner);
 
     template <typename T>
     FORCEINLINE static pesapi_value FindOrAddObject(struct pesapi_ffi* Apis, pesapi_env Env, T* UEObject)

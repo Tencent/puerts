@@ -46,6 +46,8 @@ public:
     // 相关信息见该issue：https://github.com/Tencent/puerts/issues/693
     virtual pesapi_value FindOrAddStruct(pesapi_env Env, UScriptStruct* ScriptStruct, void* Ptr, bool PassByPointer) = 0;
 
+    virtual void LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner) = 0;
+
     virtual pesapi_value FindOrAddDelegate(
         pesapi_env Env, UObject* Owner, PropertyMacro* Property, void* DelegatePtr, bool PassByPointer) = 0;
 

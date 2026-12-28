@@ -58,6 +58,8 @@ public:
 
     virtual struct pesapi_ffi* GetApi() override;
 
+    virtual void LinkOuter(pesapi_env Env, pesapi_value Outer, pesapi_value Inner) override;
+
     virtual pesapi_env_ref CreateEnvRef() override;
 
     virtual void DestroyEnvRef(pesapi_env_ref EnvRef) override;

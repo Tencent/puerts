@@ -134,8 +134,15 @@ public:
 int FPuertsTestCppClass::InstanceCount = 0;
 int FPuertsTestCppClass::CopyCount = 0;
 
+struct FPuertsTestCppOuter
+{
+    FPuertsTestCppClass Child;
+};
+
 UsingCppType(FPuertsTestCppClass);
+UsingCppType(FPuertsTestCppOuter);
 UsingUClass(UPuertsTestObject);
+UsingUStruct(FPuertsTestStruct);
 UsingContainer(TArray<int>);
 
 namespace
@@ -162,6 +169,13 @@ struct FAutoRegisterPuertsTestCppClass
             .Function("EchoJsObject", MakeFunction(&FPuertsTestCppClass::EchoJsObject))
             .Function("CallRefCallback", MakeFunction(&FPuertsTestCppClass::CallRefCallback))
             .Function("CallRefFunc", MakeFunction(&FPuertsTestCppClass::CallRefFunc))
+            .Register();
+        PUERTS_NAMESPACE::DefineClass<FPuertsTestCppOuter>()
+            .Constructor<>()
+            .Property("Child", MakeProperty(&FPuertsTestCppOuter::Child))
+            .Register();
+        PUERTS_NAMESPACE::DefineClass<UPuertsTestObject>()
+            .Property("StaticStructValue", MakeProperty(&UPuertsTestObject::StructValue))
             .Register();
         RegisterTArray(int);
     }
