@@ -229,6 +229,42 @@ namespace Puerts.UnitTest
             }
             
         }
+
+        public static string TimeoutOrder;
+        public static string IntervalOrder;
+
+        [Test]
+        public void TimerOrderTest()
+        {
+            TimeoutOrder = "";
+            IntervalOrder = "";
+            var jsEnv = UnitTestEnv.GetEnv();
+
+            var timer = jsEnv.Eval<Timer>(@"
+                (function() {
+                    let timer = new CS.Puerts.UnitTest.Timer(Date.now());
+                    Date.now = ()=>timer.Now();
+                    let obj = CS.Puerts.UnitTest.TimerTest;
+                    for (let i = 0; i < 5; i++) {
+                        setTimeout(()=>{obj.TimeoutOrder += i;},1000);
+                    }
+                    setTimeout(()=>{
+                        setTimeout(()=>{obj.IntervalOrder += 't';clearInterval(id);},1000);
+                        setTimeout(()=>{obj.IntervalOrder += 'u';},1000);
+                    },1000);
+                    let id = setInterval(()=>{obj.IntervalOrder += 'i';},1000);
+                    return timer;
+                })()
+            ");
+            for (int i = 0; i < 30; i++)
+            {
+                timer.Tick();
+                jsEnv.Tick();
+            }
+
+            Assert.AreEqual("01234", TimeoutOrder);
+            Assert.AreEqual("itu", IntervalOrder);
+        }
     }
 }
 #endif
