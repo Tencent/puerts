@@ -30990,6 +30990,7 @@ static void push_short_int(DynBuf *bc_out, int val)
         dbuf_putc(bc_out, OP_push_0 + val);
         return;
     }
+#if !defined(__EMSCRIPTEN__)
     if (val == (int8_t)val) {
         dbuf_putc(bc_out, OP_push_i8);
         dbuf_putc(bc_out, val);
@@ -31000,6 +31001,7 @@ static void push_short_int(DynBuf *bc_out, int val)
         dbuf_put_u16(bc_out, val);
         return;
     }
+#endif
     dbuf_putc(bc_out, OP_push_i32);
     dbuf_put_u32(bc_out, val);
 }
