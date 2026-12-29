@@ -283,6 +283,7 @@ PropertyMacro* FContainerMeta::GetObjectProperty(UField* Field)
         UEnumProperty* EnumProp = new (EC_InternalUseOnlyConstructor, ScriptStruct, NAME_None, RF_Transient)
             UEnumProperty(FObjectInitializer(), EC_CppProperty, 0, CPF_HasGetValueTypeHash, Enum);
         UNumericProperty* UnderlyingProp = NewObject<UByteProperty>(EnumProp, TEXT("UnderlyingType"));
+        UnderlyingProp->SetPropertyFlags(CPF_HasGetValueTypeHash);
         EnumProp->AddCppProperty(UnderlyingProp);
         Ret = EnumProp;
 #else
@@ -296,6 +297,7 @@ PropertyMacro* FContainerMeta::GetObjectProperty(UField* Field)
                 new FEnumProperty(PropertyMetaRoot, NAME_None, RF_Transient, 0, CPF_HasGetValueTypeHash, Enum);
 #endif
             FNumericProperty* UnderlyingProp = PUERTS_NEW_PROPERTY(FByteProperty, EnumProp, TEXT("UnderlyingType"));
+            UnderlyingProp->SetPropertyFlags(CPF_HasGetValueTypeHash);
             EnumProp->AddCppProperty(UnderlyingProp);
 #if ENGINE_MINOR_VERSION >= 5 && ENGINE_MAJOR_VERSION >= 5
             EnumProp->SetElementSize(UnderlyingProp->GetElementSize());
