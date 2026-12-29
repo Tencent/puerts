@@ -230,6 +230,70 @@ namespace Puerts.UnitTest
             
         }
 
+        [Test]
+        public void SetTimeoutStringDelayTest()
+        {
+            TimerDelayTest("setTimeout", "'100'", 1);
+        }
+
+        [Test]
+        public void SetTimeoutValueOfDelayTest()
+        {
+            TimerDelayTest("setTimeout", "({ valueOf: () => '100' })", 1);
+        }
+
+        [Test]
+        public void SetIntervalStringDelayTest()
+        {
+            TimerDelayTest("setInterval", "'100'", 2);
+        }
+
+        [Test]
+        public void SetIntervalValueOfDelayTest()
+        {
+            TimerDelayTest("setInterval", "({ valueOf: () => '100' })", 2);
+        }
+
+        private void TimerDelayTest(string schedule, string delay, int finalCount)
+        {
+            var jsEnv = UnitTestEnv.GetEnv();
+            var state = jsEnv.Eval<ScriptObject>($@"
+                (function() {{
+                    let originalNow = Date.now;
+                    let timer = new CS.Puerts.UnitTest.Timer(originalNow());
+                    let state = {{ timer, count: 0 }};
+                    let id;
+                    state.start = () => {{
+                        Date.now = () => timer.Now();
+                        id = {schedule}(() => {{ ++state.count; }}, {delay});
+                    }};
+                    state.cleanup = () => {{
+                        Date.now = originalNow;
+                        if (id !== undefined) clearTimeout(id);
+                    }};
+                    return state;
+                }})()
+            ");
+            var timer = state.Get<Timer>("timer");
+            var cleanup = state.Get<System.Action>("cleanup");
+            try
+            {
+                state.Get<System.Action>("start")();
+                jsEnv.Tick();
+                Assert.AreEqual(0, state.Get<int>("count"));
+                timer.Tick();
+                jsEnv.Tick();
+                Assert.AreEqual(1, state.Get<int>("count"));
+                timer.Tick();
+                jsEnv.Tick();
+                Assert.AreEqual(finalCount, state.Get<int>("count"));
+            }
+            finally
+            {
+                cleanup();
+            }
+        }
+
         public static string TimeoutOrder;
         public static string IntervalOrder;
 
