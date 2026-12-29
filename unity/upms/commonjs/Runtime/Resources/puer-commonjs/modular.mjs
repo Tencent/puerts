@@ -7,7 +7,7 @@
 
 var global = global || globalThis || (function () { return this; }());
     
-let moduleCache = Object.create(null); // key to sid
+let moduleCache = Object.create(null);
 let tmpModuleStorage = []; // sid to module
 
 function addModule(m) {
@@ -61,35 +61,47 @@ function genRequire(requiringDir) {
 
         let key = fullPath;
         if (key in moduleCache) {
-            localModuleCache[moduleName] = moduleCache[key];
-            return localModuleCache[moduleName].exports;
+            let entry = moduleCache[key];
+            if (entry.loaded) {
+                localModuleCache[moduleName] = entry.module;
+            }
+            return entry.module.exports;
         }
         
         let {content, debugPath} = puer.loadFile(fullPath);
         const script = content;
 
         let m = {"exports":{}};
+        let entry = { module: m, loaded: false };
         localModuleCache[moduleName] = m;
-        moduleCache[key] = m;
+        moduleCache[key] = entry;
         let sid = addModule(m);
-        if (fullPath.endsWith(".json")) {
-            let packageConfigure = JSON.parse(script);
-            if (fullPath.endsWith("package.json") && packageConfigure.main) {
-                let fullDirInJs = (fullPath.indexOf('/') != -1) ? fullPath.substring(0, fullPath.lastIndexOf("/")) : fullPath.substring(0, fullPath.lastIndexOf("\\")).replace(/\\/g, '\\\\');
-                let tmpRequire = genRequire(fullDirInJs);
-                let r = tmpRequire(packageConfigure.main);
-                tmpModuleStorage[sid] = undefined;
-                m.exports = r;
-                return r;
+        try {
+            if (fullPath.endsWith(".json")) {
+                let packageConfigure = JSON.parse(script);
+                if (fullPath.endsWith("package.json") && packageConfigure.main) {
+                    let fullDirInJs = (fullPath.indexOf('/') != -1) ? fullPath.substring(0, fullPath.lastIndexOf("/")) : fullPath.substring(0, fullPath.lastIndexOf("\\")).replace(/\\/g, '\\\\');
+                    let tmpRequire = genRequire(fullDirInJs);
+                    m.exports = tmpRequire(packageConfigure.main);
+                } else {
+                    m.exports = packageConfigure;
+                }
             } else {
-                tmpModuleStorage[sid] = undefined;
-                m.exports = packageConfigure;
-                return packageConfigure;
+                executeModule(fullPath, script, debugPath, sid);
             }
-        } else {
-            executeModule(fullPath, script, debugPath, sid);
+            let exports = m.exports;
+            entry.loaded = true;
+            return exports;
+        } catch(e) {
+            if (localModuleCache[moduleName] === m) {
+                delete localModuleCache[moduleName];
+            }
+            if (moduleCache[key] === entry) {
+                delete moduleCache[key];
+            }
+            throw e;
+        } finally {
             tmpModuleStorage[sid] = undefined;
-            return m.exports;
         }
     }
     require.clearModuleCache = () => {
