@@ -21,6 +21,15 @@
 #if defined(WITH_NODEJS)
 #include "PapiV8Node.h"
 #else
+#if V8_MAJOR_VERSION >= 9
+#include "PapiV8Module.h"
+PRAGMA_DISABLE_UNDEFINED_IDENTIFIER_WARNINGS
+MSVC_PRAGMA(warning(push, 0))
+#include "libplatform/libplatform.h"
+MSVC_PRAGMA(warning(pop))
+PRAGMA_ENABLE_UNDEFINED_IDENTIFIER_WARNINGS
+#endif
+
 namespace PUERTS_NAMESPACE
 {
 // never created without node, only completes the type of the member
@@ -199,6 +208,11 @@ void FPapiBackendV8::DestroyEnvRef(pesapi_env_ref EnvRef)
 
     if (OwnsIsolate)
     {
+#if !defined(WITH_NODEJS) && V8_MAJOR_VERSION >= 9
+        // V8 默认平台按 Isolate 地址管理前台队列。销毁前清理队列，避免地址复用后执行旧任务。
+        auto* Platform = static_cast<v8::Platform*>(IPapiV8Module::Get().GetV8Platform());
+        v8::platform::NotifyIsolateShutdown(Platform, Isolate);
+#endif
         Isolate->Dispose();
         delete CreateParams.array_buffer_allocator;
         CreateParams.array_buffer_allocator = nullptr;
