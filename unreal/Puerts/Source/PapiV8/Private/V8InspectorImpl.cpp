@@ -340,8 +340,10 @@ V8InspectorClientImpl::V8InspectorClientImpl(int32_t InPort, v8::Local<v8::Conte
 				"id": "0",
 				"title": "Puerts Inspector",
 				"type": "node",
-				"devtoolsFrontendUrl": ")" + InspectorUrl + R"(",
-				"webSocketDebuggerUrl": "ws://)" + DebuggerAddress + R"("
+				"devtoolsFrontendUrl": ")" +
+                   InspectorUrl + R"(",
+				"webSocketDebuggerUrl": "ws://)" +
+                   DebuggerAddress + R"("
 			}
 		])";
 
