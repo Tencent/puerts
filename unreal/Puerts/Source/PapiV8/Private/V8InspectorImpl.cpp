@@ -19,6 +19,7 @@
 #include "V8InspectorImpl.h"
 
 #if USING_UE
+#include "PapiV8Module.h"
 #include "UECompatible.h"
 #endif
 
@@ -330,27 +331,28 @@ V8InspectorClientImpl::V8InspectorClientImpl(int32_t InPort, v8::Local<v8::Conte
         "Protocol-Version": "1.1"
         })";
 
+        const std::string DebuggerAddress = "127.0.0.1:" + std::to_string(Port);
+        // js_app.html 直接使用 V8 的 CPU 采样接口，无需浏览器的 Tracing 功能。
+        const std::string InspectorUrl = "devtools://devtools/bundled/js_app.html?ws=" + DebuggerAddress + "/";
         JSONList = R"([
 			{
 				"description": "Puerts Inspector",
 				"id": "0",
 				"title": "Puerts Inspector",
 				"type": "node",
-				"webSocketDebuggerUrl": "ws://127.0.0.1:)" +
-                   std::to_string(Port) + R"("
+				"devtoolsFrontendUrl": ")" + InspectorUrl + R"(",
+				"webSocketDebuggerUrl": "ws://)" + DebuggerAddress + R"("
 			}
 		])";
 
         IsAlive = true;
 
 #if USING_UE
-        FString InspectorUrl =
-            FString::Printf(TEXT("devtools://devtools/bundled/inspector.html?v8only=true&ws=127.0.0.1:%d"), Port);
         UE_LOG(LogV8Inspector, Log,
             TEXT("Startup Inspector Successfully!\n"
                  "Please Open This URL in Debugger Front-End(e.g. Chrome DevTool):\n \n"
                  "\t%s\n \n"),
-            *InspectorUrl);
+            UTF8_TO_TCHAR(InspectorUrl.c_str()));
 #endif
     }
     catch (const websocketpp::exception& Exception)
@@ -417,7 +419,19 @@ bool V8InspectorClientImpl::Tick(float /* DeltaTime */)
 #endif
 
             {
-                // v8::Locker lock(Isolate);
+#if USING_UE && !defined(WITH_NODEJS) && V8_MAJOR_VERSION >= 9
+                // 处理 V8 的前台任务，否则手动 GC 和堆快照请求可能一直无法完成。
+                // 断点暂停期间仍会调用 Tick，需在 poll() 处理恢复指令前判断暂停状态。
+                if (!IsPaused && !V8InspectorChannels.empty())
+                {
+                    v8::Isolate::Scope IsolateScope(Isolate);
+                    v8::HandleScope HandleScope(Isolate);
+                    auto* Platform = static_cast<v8::Platform*>(IPapiV8Module::Get().GetV8Platform());
+                    while (v8::platform::PumpMessageLoop(Platform, Isolate, v8::platform::MessageLoopBehavior::kDoNotWait))
+                    {
+                    }
+                }
+#endif
                 Server.poll();
 
                 v8::Isolate::Scope IsolateScope(Isolate);
