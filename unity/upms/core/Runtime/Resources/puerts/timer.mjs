@@ -118,13 +118,16 @@ function timerUpdate() {
     }
 }
 
+function normalizeDelay(time, minimum) {
+    const delay = Number(time);
+    return delay > minimum ? delay : minimum;
+}
+
 global.setTimeout = (fn, time, ...arg) => {
     if (typeof fn !== 'function') {
         throw new Error(`Callback must be a function. Received ${typeof fn}`)
     }
-    let t = 0
-    if (time > 0)
-        t = time;
+    const t = normalizeDelay(time, 0);
     timers.push({
         id:++next,
         next_time: t + Date.now(),
@@ -139,9 +142,7 @@ global.setInterval = (fn, time, ...arg) => {
     if (typeof fn !== 'function') {
         throw new Error(`Callback must be a function. Received ${typeof fn}`)
     }
-    let t = 10;
-    if (time != null && time > 10)
-        t = time;
+    const t = normalizeDelay(time, 10);
     timers.push({
         id:++next,
         next_time: t + Date.now(),

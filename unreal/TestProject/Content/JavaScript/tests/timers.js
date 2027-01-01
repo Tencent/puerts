@@ -61,6 +61,18 @@ test('register', () => {
     }, 1000000);
 });
 
+test('register string delays', () => {
+    state.stringTimeout = 0;
+    state.stringInterval = 0;
+    setTimeout(() => {
+        state.stringTimeout++;
+    }, '1');
+    // more than the 10ms minimum, so that the string itself is used
+    state.stringIntervalId = setInterval(() => {
+        state.stringInterval++;
+    }, '20');
+});
+
 test('bad arguments', () => {
     note('setTimeout no args', catchError(() => setTimeout()));
     note('setTimeout string callback', catchError(() => setTimeout('1', 0)));
@@ -86,6 +98,15 @@ step(() => {
         state.intervalSnapshot = state.interval;
         clearInterval(state.intervalId);
         clearTimeout(state.longId);
+    });
+
+    test('string timeout fired', () => {
+        eq(state.stringTimeout, 1, 'timeout with a string delay fired once');
+    });
+
+    test('string interval fired', () => {
+        assert(state.stringInterval >= 1, 'interval with a string delay fired');
+        clearInterval(state.stringIntervalId);
     });
 });
 
