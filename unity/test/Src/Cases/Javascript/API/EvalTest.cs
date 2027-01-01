@@ -46,6 +46,45 @@ namespace Puerts.UnitTest
         }
 #if !UNITY_WEBGL || UNITY_EDITOR
         [Test]
+        public void FailedCommonJSModuleCanBeRetried()
+        {
+            var loader = UnitTestEnv.GetLoader();
+            var jsEnv = UnitTestEnv.GetEnv();
+            loader.AddMockFileContent("require-error/retry.js", @"
+                exports.value = 1;
+                if (!globalThis.commonJSRetryAllowed) throw new Error('module load failed');
+                delete globalThis.commonJSRetryAllowed;
+                exports.value = 2;
+            ");
+
+            StringAssert.Contains("module load failed", Assert.Catch(() => jsEnv.Eval("require('./require-error/retry.js')")).Message);
+            StringAssert.Contains("module load failed", Assert.Catch(() => jsEnv.Eval("require('./require-error/retry.js')")).Message);
+
+            jsEnv.Eval("globalThis.commonJSRetryAllowed = true;");
+            Assert.AreEqual(2, jsEnv.Eval<int>("require('./require-error/retry.js').value"));
+        }
+
+        [Test]
+        public void FailedCommonJSCycleDoesNotCachePartialExports()
+        {
+            var loader = UnitTestEnv.GetLoader();
+            var jsEnv = UnitTestEnv.GetEnv();
+            loader.AddMockFileContent("require-error/cycle.js", @"
+                exports.value = 1;
+                require('./observer.js');
+                throw new Error('cycle load failed');
+            ");
+            loader.AddMockFileContent("require-error/observer.js", @"
+                exports.observed = require('./cycle').value;
+                exports.retry = () => require('./cycle');
+            ");
+
+            StringAssert.Contains("cycle load failed", Assert.Catch(() => jsEnv.Eval("require('./require-error/cycle.js')")).Message);
+            Assert.AreEqual(1, jsEnv.Eval<int>("require('./require-error/observer.js').observed"));
+            StringAssert.Contains("cycle load failed", Assert.Catch(() => jsEnv.Eval("require('./require-error/observer.js').retry()")).Message);
+        }
+
+        [Test]
         public void ESModuleCompileError()
         {
             var loader = UnitTestEnv.GetLoader();
